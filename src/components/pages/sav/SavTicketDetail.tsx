@@ -7,6 +7,7 @@ import { B2BOrder, fetchB2BOrderById } from '../../../hooks/useB2BOrders';
 import { B2BOrderDetailModal } from '../b2b/B2BOrderDetailModal';
 import { useSavAssignees, useSavQuickReplies, useSavTicketDetail, SavEvent, SavRefundAction } from '../../../hooks/useSavAdmin';
 import { SavRefundModal } from './SavRefundModal';
+import { SavShippingRefunds } from './SavShippingRefund';
 import { SavReplyBox, SavThread, SavAttachmentList, SavTypingIndicator, useSignedAttachmentUrls } from '../../sav/SavThread';
 import { savBroadcast, useSavTicketLive } from '../../../hooks/useSavLive';
 import { invokeEdgeFunction } from '../../../utils/invokeEdgeFunction';
@@ -824,6 +825,10 @@ export const SavTicketDetail: React.FC<{ ticketId: string; onBack: () => void; o
                 ))}
               </div>
             )}
+          </Section>
+
+          <Section title="Livraisons (frais de port)">
+            <SavShippingRefunds ticket={ticket} canDecide={canDecide} walletBalance={walletBalance} onDone={afterRefund} />
           </Section>
 
           <Section title={`Autres tickets du client (${otherTickets.length})`}>
