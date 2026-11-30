@@ -105,7 +105,8 @@ Deno.serve(async (req: Request) => {
     const refundStatus = refundError ? 'failed' : 'succeeded';
     await adminClient
       .from('shipments')
-      .update({ shipping_refund_status: refundStatus, shipping_refund_error: refundError })
+      // 0315 : montant remboursé suivi par demande (remboursements partiels SAV).
+      .update({ shipping_refund_status: refundStatus, shipping_refund_error: refundError, ...(refundError ? {} : { shipping_refunded_amount: shippingCost }) })
       .eq('id', shipment_id);
 
     return json({

@@ -322,12 +322,18 @@ export const fetchAccountingRawData = async (): Promise<AccountingRawData> => {
     // Demandes de livraison payées (frais de port encaissés par carte), hors remboursées.
     const deliveriesRes = await supabase
       .from('shipments')
-      .select('created_at, shipping_cost, shipping_refund_status')
+      .select('created_at, shipping_cost, shipping_refund_status, shipping_refunded_amount')
       .not('stripe_session_id', 'is', null)
       .gt('shipping_cost', 0);
-    const deliveryPayments = ((deliveriesRes.error ? [] : deliveriesRes.data || []) as { created_at: string; shipping_cost: number; shipping_refund_status: string | null }[])
-      .filter((s) => s.shipping_refund_status !== 'succeeded')
-      .map((s) => ({ date: s.created_at, amount: Number(s.shipping_cost) || 0 }));
+    // 0315 : on retire le montant remboursé (partiel possible) ; ancien cas
+    // « remboursé » sans montant = port entier.
+    const deliveryPayments = ((deliveriesRes.error ? [] : deliveriesRes.data || []) as { created_at: string; shipping_cost: number; shipping_refund_status: string | null; shipping_refunded_amount?: number | null }[])
+      .map((s) => {
+        const cost = Number(s.shipping_cost) || 0;
+        const refunded = Number(s.shipping_refunded_amount) || (s.shipping_refund_status === 'succeeded' ? cost : 0);
+        return { date: s.created_at, amount: Math.round((cost - Math.min(cost, refunded)) * 100) / 100 };
+      })
+      .filter((s) => s.amount > 0);
 
     // Autres revenus (0275) : lecture tolérante, comme Sendcloud.
     const manualRes = await supabase

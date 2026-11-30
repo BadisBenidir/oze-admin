@@ -78,13 +78,14 @@ Deno.serve(async (req: Request) => {
     // ---- Vérifications (aucune écriture avant la fin de ce bloc) ----------
     const { data: shipment } = await adminClient
       .from('shipments')
-      .select('id, shipping_cost, stripe_session_id, status')
+      .select('id, shipping_cost, shipping_refunded_amount, stripe_session_id, status')
       .eq('id', shipment_id)
       .maybeSingle();
     if (!shipment) return json({ error: 'Demande de livraison introuvable' }, 404);
     if (shipping_refund_method !== 'none') {
-      if (!(shippingAmount > 0) || shippingAmount > Number(shipment.shipping_cost || 0)) {
-        return json({ error: `Montant des frais de port à rembourser invalide (max ${Number(shipment.shipping_cost || 0).toFixed(2)} €)` }, 400);
+      const remaining = Number(shipment.shipping_cost || 0) - Number(shipment.shipping_refunded_amount || 0);
+      if (!(shippingAmount > 0) || shippingAmount > remaining + 0.001) {
+        return json({ error: `Montant des frais de port à rembourser invalide (max ${remaining.toFixed(2)} €)` }, 400);
       }
       if (shipping_refund_method === 'stripe' && !shipment.stripe_session_id) {
         return json({ error: 'Aucun paiement Stripe de frais de port sur cette demande — choisissez le crédit' }, 400);
@@ -223,7 +224,11 @@ Deno.serve(async (req: Request) => {
     if (shipping_refund_method !== 'none') {
       await adminClient
         .from('shipments')
-        .update({ shipping_refund_status: shippingError ? 'failed' : 'succeeded', shipping_refund_error: shippingError })
+        .update({
+          shipping_refund_status: shippingError ? 'failed' : 'succeeded',
+          shipping_refund_error: shippingError,
+          ...(shippingError ? {} : { shipping_refunded_amount: Math.round((Number(shipment.shipping_refunded_amount || 0) + shippingAmount) * 100) / 100 }),
+        })
         .eq('id', shipment_id);
     }
 
