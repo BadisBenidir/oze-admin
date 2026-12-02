@@ -1,6 +1,30 @@
 {
   "rewrites": [
     {
+      "source": "/robots.txt",
+      "has": [
+        {
+          "type": "host",
+          "value": "b2b.ozeparis.com"
+        }
+      ],
+      "destination": "/robots-b2b.txt"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/robots-private.txt"
+    },
+    {
+      "source": "/sitemap.xml",
+      "has": [
+        {
+          "type": "host",
+          "value": "b2b.ozeparis.com"
+        }
+      ],
+      "destination": "/sitemap-b2b.xml"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }

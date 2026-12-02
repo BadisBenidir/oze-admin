@@ -370,9 +370,9 @@ export const B2BLanding: React.FC = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  // Titre d'onglet : sinon celui d'index.html ("Gestion", pensé pour l'admin).
+  // Titre d'onglet (aussi celui d'index.html, lu par les moteurs de recherche).
   useEffect(() => {
-    document.title = 'Club B2B';
+    document.title = 'Club B2B OZË PARIS — Sourcing luxe pour revendeurs et boutiques';
     // Arrivée depuis une autre page (ex. /#tarifs depuis les résultats de ventes).
     const hash = window.location.hash.slice(1);
     if (hash) setTimeout(() => scrollTo(hash), 300);

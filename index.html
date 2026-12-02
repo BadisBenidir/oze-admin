@@ -5,7 +5,26 @@
     <link rel="icon" type="image/png" href="/favicon.png?v=3" />
     <link rel="apple-touch-icon" href="/favicon.png?v=3" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Gestion</title>
+    <title>Club B2B OZË PARIS — Sourcing luxe pour revendeurs et boutiques</title>
+    <link rel="canonical" href="https://b2b.ozeparis.com/" />
+    <!-- Même build pour b2b. (vitrine publique), pro. (espace revendeurs) et
+         admin. : seul b2b. est indexable (voir vercel.json, robots par domaine).
+         Hors b2b. : titre de l'admin ; sur b2b. :
+         adresse canonique de la page affichée. -->
+    <script>
+      (function () {
+        // Texte de repli réservé aux robots sans JavaScript : jamais affiché aux visiteurs.
+        document.write('<style>#seo-fallback{display:none}</style>');
+        var h = window.location.hostname;
+        if (h.indexOf('b2b.') === 0) {
+          var c = document.querySelector('link[rel="canonical"]');
+          var p = window.location.pathname.replace(/\/+$/, '');
+          if (c) c.setAttribute('href', 'https://b2b.ozeparis.com' + (p || '/'));
+        } else {
+          if (h.indexOf('admin.') === 0) document.title = 'Gestion';
+        }
+      })();
+    </script>
     <!-- Aperçu des liens partagés (Discord, WhatsApp, iMessage, réseaux) : lu
          par les robots, qui n'exécutent pas le JavaScript — même carte pour
          toutes les pages de b2b.ozeparis.com et pro.ozeparis.com. -->
@@ -24,7 +43,28 @@
     <meta name="twitter:image" content="https://b2b.ozeparis.com/og-club-b2b.jpg" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Texte lisible sans JavaScript (moteurs de recherche) : remplacé par
+           l'application dès son chargement. Reprend la landing (B2BLanding). -->
+      <div id="seo-fallback" style="max-width:760px;margin:0 auto;padding:48px 20px;font-family:system-ui,sans-serif;color:#111;line-height:1.6">
+        <h1>Club B2B OZË PARIS : la plateforme de sourcing luxe pour les revendeurs et boutiques</h1>
+        <p>Accédez à un inventaire exclusif de maroquinerie de seconde main authentifiée, en direct des maisons de vente japonaises, participez à nos sessions d'enchères privées et boostez vos marges.</p>
+        <h2>Des arrivages réguliers, à l'unité</h2>
+        <p>Des drops de sacs et petite maroquinerie de luxe (Louis Vuitton, Gucci, Céline…) réservés aux membres, en avant-première.</p>
+        <h2>Des enchères privées, dès 0 €</h2>
+        <p>Des sessions d'enchères en direct réservées aux revendeurs, avec des pièces qui partent dès 0 €.</p>
+        <h2>Vos pièces cibles, sourcées pour vous</h2>
+        <p>Vous fixez le budget et vos modèles cibles, nous sélectionnons chaque pièce avec vous, avec un accompagnateur dédié.</p>
+        <h2>Achetez en confiance</h2>
+        <p>Pièces authentifiées, certificat Entrupy disponible, livraison suivie.</p>
+        <p>
+          <a href="https://b2b.ozeparis.com/inscription">Rejoindre le Club B2B</a> ·
+          <a href="https://b2b.ozeparis.com/ventes">Résultats de ventes</a> ·
+          <a href="https://pro.ozeparis.com/connexion">Espace pro</a> ·
+          <a href="https://ozeparis.com">ozeparis.com</a>
+        </p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

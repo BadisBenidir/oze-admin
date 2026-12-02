@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /connexion
+Disallow: /inscription/merci
+Disallow: /inscription/reprendre
+Disallow: /accept-invite
+Disallow: /invite/
+
+Sitemap: https://b2b.ozeparis.com/sitemap.xml
