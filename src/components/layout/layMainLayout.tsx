@@ -51,11 +51,13 @@ export const MainLayout: React.FC<MainLayoutProps> = ({
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-50 md:hidden">
           <div className="fixed inset-0 bg-black bg-opacity-50" onClick={closeMobileMenu}></div>
-          <div className="fixed top-0 left-0 w-64 h-full bg-white shadow-lg">
-            <div className="p-4 border-b border-gray-200">
+          {/* Tiroir en colonne : l'en-tête reste fixe et la liste défile, sinon
+              les derniers onglets passent sous la barre de Safari sur téléphone. */}
+          <div className="fixed top-0 left-0 w-64 h-full h-[100dvh] bg-white shadow-lg flex flex-col">
+            <div className="p-4 border-b border-gray-200 flex-shrink-0">
               <h2 className="text-lg font-semibold text-gray-900">Menu</h2>
             </div>
-            <div className="py-4">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))]">
               {/* Mobile Navigation */}
               <nav className="space-y-1 px-4">
                 {navigationItems.filter((item) => !item.hidden).map((item) => {
