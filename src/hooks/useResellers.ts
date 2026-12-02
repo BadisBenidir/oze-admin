@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { invokeEdgeFunction } from '../utils/invokeEdgeFunction';
+import type { AppPresenceFields } from '../components/ui/AppPresence';
 
 export type LegalStatus = 'individual' | 'sole_proprietorship' | 'company';
 
@@ -61,7 +62,7 @@ export const emptyResellerForm: ResellerFormData = {
   country: 'France',
 };
 
-export interface ResellerContact {
+export interface ResellerContact extends AppPresenceFields {
   id: string;
   reseller_id: string;
   profile_id: string;
@@ -278,7 +279,8 @@ export const useResellers = (isAuthenticated: boolean = false): UseResellersResu
         id, reseller_id, profile_id, is_primary, can_preview_drops, hide_identity, member_group, access_revoked_at, created_at,
         profiles!inner(
           first_name, last_name, email, phone, address, city, postal_code, country, wallet_balance,
-          legal_status, legal_entity_name, siret, vat_number, legal_form, legal_address, legal_city, legal_postal_code, legal_country
+          legal_status, legal_entity_name, siret, vat_number, legal_form, legal_address, legal_city, legal_postal_code, legal_country,
+          signup_app, last_public_seen_at, last_b2b_seen_at
         )
       `)
       .eq('reseller_id', resellerId)
@@ -303,7 +305,7 @@ export const useResellers = (isAuthenticated: boolean = false): UseResellersResu
         phone: string | null; address: string | null; city: string | null; postal_code: string | null; country: string | null;
         legal_status: LegalStatus | null; legal_entity_name: string | null; siret: string | null; vat_number: string | null; legal_form: string | null;
         legal_address: string | null; legal_city: string | null; legal_postal_code: string | null; legal_country: string | null;
-      };
+      } & AppPresenceFields;
     };
 
     return ((data || []) as unknown as ContactRow[]).map((c) => ({
@@ -334,6 +336,9 @@ export const useResellers = (isAuthenticated: boolean = false): UseResellersResu
       legal_city: c.profiles.legal_city,
       legal_postal_code: c.profiles.legal_postal_code,
       legal_country: c.profiles.legal_country,
+      signup_app: c.profiles.signup_app ?? null,
+      last_public_seen_at: c.profiles.last_public_seen_at ?? null,
+      last_b2b_seen_at: c.profiles.last_b2b_seen_at ?? null,
     }));
   };
 

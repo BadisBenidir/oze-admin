@@ -28,6 +28,7 @@ import { supabase } from '../../lib/supabase';
 import { useMemberGroups } from '../../hooks/useMemberGroups';
 import { RevokeSubscriptionControl } from './b2b/RevokeSubscriptionControl';
 import { SubscriptionPriceControl } from './b2b/SubscriptionPriceControl';
+import { AppPresence } from '../ui/AppPresence';
 
 interface ResellerDetailProps {
   reseller: Reseller;
@@ -572,7 +573,10 @@ export const ResellerDetail: React.FC<ResellerDetailProps> = ({ reseller, onBack
                             <span className="text-sm font-medium text-gray-900">{c.first_name} {c.last_name}</span>
                           </div>
                         </td>
-                        <td className="py-3 px-4 md:px-6 text-sm text-gray-600">{c.email}</td>
+                        <td className="py-3 px-4 md:px-6 text-sm text-gray-600">
+                          {c.email}
+                          <AppPresence className="mt-1" signup_app={c.signup_app} last_public_seen_at={c.last_public_seen_at} last_b2b_seen_at={c.last_b2b_seen_at} />
+                        </td>
                         <td className="py-3 px-4 md:px-6">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <Badge variant={c.is_primary ? 'info' : 'default'}>{c.is_primary ? 'Principal' : 'Membre'}</Badge>

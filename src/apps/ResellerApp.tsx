@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { startAppPresence } from '../lib/appPresence';
 import { useNavigation } from '../hooks/useNavigation';
 import { useResellerAuth } from '../hooks/useResellerAuth';
 import { useB2BCart } from '../hooks/useB2BCart';
@@ -73,6 +74,8 @@ const DEFAULT_DESCRIPTION = 'Espace professionnel exclusif OZË Paris - Maroquin
 
 function ResellerApp() {
   const { profile, signOut } = useResellerAuth();
+  // Dernière connexion à l'espace B2B (0316), visible dans l'admin.
+  useEffect(() => startAppPresence('b2b'), []);
   // Consultation seule : résilié par OZË (0237) ou abonnement terminé (0255).
   const readOnly = Boolean(profile?.access_revoked || profile?.subscription_ended);
   const navItems = profile?.is_primary ? [...resellerNavigationItems, resellerTeamNavItem] : resellerNavigationItems;

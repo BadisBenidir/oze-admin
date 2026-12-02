@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import type { AppPresenceFields } from '../components/ui/AppPresence'
 
 // Interface pour les données client complètes (profiles + customers)
-export interface CustomerWithDetails {
+export interface CustomerWithDetails extends AppPresenceFields {
   id: string // customer.id
   profile_id: string // customer.profile_id
   customer_code: string
@@ -60,7 +61,10 @@ export const useCustomers = (isAuthenticated: boolean = false): UseCustomersResu
             first_name,
             last_name,
             role,
-            created_at
+            created_at,
+            signup_app,
+            last_public_seen_at,
+            last_b2b_seen_at
           )
         `)
         .eq('profiles.role', 'client') // Seulement les clients, pas les admins
@@ -95,7 +99,10 @@ export const useCustomers = (isAuthenticated: boolean = false): UseCustomersResu
         totalSpent: 0,
         // Considérer actif si au moins une adresse est renseignée
         status: (customer.address_line1 && customer.city) ? 'active' : 'inactive',
-        joinDate: customer.profiles.created_at
+        joinDate: customer.profiles.created_at,
+        signup_app: (customer.profiles as AppPresenceFields).signup_app ?? null,
+        last_public_seen_at: (customer.profiles as AppPresenceFields).last_public_seen_at ?? null,
+        last_b2b_seen_at: (customer.profiles as AppPresenceFields).last_b2b_seen_at ?? null,
       }))
 
       setCustomers(transformedCustomers)

@@ -4,6 +4,7 @@ import { Badge } from '../ui/Badge';
 import { useCustomers } from '../../hooks/useCustomers';
 import { useAdminAuth } from '../../hooks/useAdminAuth';
 import { CustomerProfile } from './CustomerProfile';
+import { AppPresence } from '../ui/AppPresence';
 import { Coupons } from './Coupons';
 import { Eye, Mail, Phone, AlertCircle, Users, RefreshCw } from 'lucide-react';
 
@@ -130,6 +131,7 @@ export const Customers: React.FC<CustomersProps> = ({ activeSubTab = 'all-custom
                           <div>
                             <p className="font-medium text-gray-900 text-sm md:text-base">{customer.name}</p>
                             <p className="text-xs md:text-sm text-gray-500">{customer.email}</p>
+                            <AppPresence className="mt-1" signup_app={customer.signup_app} last_public_seen_at={customer.last_public_seen_at} last_b2b_seen_at={customer.last_b2b_seen_at} />
                           </div>
                         </div>
                       </td>
