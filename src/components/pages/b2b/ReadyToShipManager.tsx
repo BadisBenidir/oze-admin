@@ -35,7 +35,37 @@ const STOCK_STATUSES: Record<string, string> = {
   'for-sale-b2b': 'En vente',
   'drop-b2b': 'Drop',
   'reserved-b2b': 'Réservé',
+  'instant-b2b': 'Achat immédiat',
+  'archived-instant-b2b': 'Achat immédiat archivé',
+  'auction-b2b': 'Enchère',
+  cadeau: 'Cadeau',
 };
+
+// Statuts hors de cette page, pour expliquer une recherche introuvable.
+const OTHER_STATUS_LABEL: Record<string, string> = {
+  'sold-b2b': 'Vendu B2B',
+  'sold-online': 'Vendu en ligne',
+  'sold-auction': 'Vendu aux enchères',
+  'sold-display': 'Vendu (vitrine)',
+  'sold-other-platform': 'Vendu sur une autre plateforme',
+  'for-sale-online': 'En vente sur le site public',
+  'cadeau-livre': 'Cadeau livré',
+  archived: 'Archivé',
+  draft: 'Brouillon (site public)',
+};
+const FULFILLMENT_LABEL: Record<string, string> = {
+  label_created: 'étiquette créée',
+  shipped: 'expédié',
+  delivered: 'livré',
+};
+
+interface Elsewhere {
+  term: string;
+  name: string;
+  reference: string | null;
+  status: string;
+  fulfillment: string | null;
+}
 
 /** Déjà fait : prêt à la livraison, ou reçu (livraison demandée / pas encore vendu). */
 const isDone = (r: Row) =>
@@ -68,6 +98,7 @@ export const ReadyToShipManager: React.FC = () => {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [elsewhere, setElsewhere] = useState<Elsewhere[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -160,6 +191,58 @@ export const ReadyToShipManager: React.FC = () => {
     return { visible: [...matchedHere, ...matchedOther], inOtherTab: other, notFound: missing };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, terms, filter]);
+
+  // Recherches sans aucun article sur cette page : on cherche le produit
+  // partout pour dire où il est (déjà livré, vendu en ligne, archivé…).
+  const unmatched = useMemo(() => {
+    if (terms.length === 0) return [] as string[];
+    const hay = rows.map(haystackOf);
+    return terms.filter((t) => !hay.some((h) => hasTerm(h, t))).slice(0, 10);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, terms]);
+
+  useEffect(() => {
+    if (unmatched.length === 0) {
+      setElsewhere([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const found: Elsewhere[] = [];
+      for (const term of unmatched) {
+        const clean = term.replace(/[,()%*]/g, '').trim();
+        if (clean.length < 3) continue;
+        // Référence Aucnet tapée sans tiret : 89436193 → 894-36193.
+        const patterns = [clean, ...(/^\d{8}$/.test(clean) ? [`${clean.slice(0, 3)}-${clean.slice(3)}`] : [])];
+        const or = patterns
+          .flatMap((p) => ['source_reference', 'b2b_reference', 'reference', 'product_code', 'name'].map((c) => `${c}.ilike.%${p}%`))
+          .join(',');
+        const { data } = await supabase
+          .from('products')
+          .select('name, status, source_reference, b2b_reference, order_items(fulfillment_status, status, created_at)')
+          .or(or)
+          .limit(3);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        for (const p of (data || []) as any[]) {
+          const items = ((p.order_items || []) as { fulfillment_status: string; status: string; created_at: string }[])
+            .filter((i) => i.status === 'active')
+            .sort((a, b) => b.created_at.localeCompare(a.created_at));
+          found.push({
+            term,
+            name: p.name,
+            reference: p.source_reference || p.b2b_reference,
+            status: p.status,
+            fulfillment: items[0]?.fulfillment_status ?? null,
+          });
+        }
+      }
+      if (!cancelled) setElsewhere(found);
+    }, 400);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [unmatched]);
 
   const todoCount = rows.filter((r) => !isDone(r)).length;
   const readyCount = rows.length - todoCount;
@@ -302,6 +385,22 @@ export const ReadyToShipManager: React.FC = () => {
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           Introuvable{notFound.length > 1 ? 's' : ''} ({notFound.length}) : <span className="font-mono">{notFound.join(' · ')}</span>
         </p>
+      )}
+
+      {elsewhere.length > 0 && (
+        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
+          <p className="mb-1 font-medium">Trouvé ailleurs (pas à réceptionner ici) :</p>
+          <ul className="space-y-0.5">
+            {elsewhere.map((e, i) => (
+              <li key={i}>
+                <span className="font-mono text-xs text-gray-500">{e.term}</span> → {e.name}
+                {e.reference ? <span className="font-mono text-xs text-gray-500"> ({e.reference})</span> : null} :{' '}
+                <strong>{OTHER_STATUS_LABEL[e.status] || STOCK_STATUSES[e.status] || e.status}</strong>
+                {e.fulfillment && FULFILLMENT_LABEL[e.fulfillment] ? `, ${FULFILLMENT_LABEL[e.fulfillment]}` : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {selectableVisible.length > 0 && (
