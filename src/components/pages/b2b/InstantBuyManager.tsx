@@ -39,6 +39,11 @@ const instantPrice = (purchase: number | null): number | null => {
 };
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// Références sans séparateurs : « 89436193 » trouve « 894-36193 » (Aucnet),
+// « oze b2b 5740 » trouve « OZE-B2B-2026-5740 »…
+const compact = (s: string) => s.replace(/[\s./_-]+/g, '');
+/** La recherche (déjà normalisée) est dans le texte, avec ou sans séparateurs. */
+const hasTerm = (hay: string, t: string) => hay.includes(t) || (compact(t).length >= 4 && compact(hay).includes(compact(t)));
 const EUR = (n: number | null) => (n == null ? '—' : `${Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`);
 
 /**
@@ -152,8 +157,8 @@ export const InstantBuyManager: React.FC = () => {
     const inView = rows.filter((r) => (view === 'live' ? r.instant_buy : !r.instant_buy));
     if (terms.length === 0) return { visible: inView, notFound: [] as string[] };
     const hay = new Map(inView.map((r) => [r.id, haystackOf(r)]));
-    const matched = inView.filter((r) => terms.some((t) => hay.get(r.id)!.includes(t)));
-    const missing = terms.length > 1 ? terms.filter((t) => !inView.some((r) => hay.get(r.id)!.includes(t))) : [];
+    const matched = inView.filter((r) => terms.some((t) => hasTerm(hay.get(r.id)!, t)));
+    const missing = terms.length > 1 ? terms.filter((t) => !inView.some((r) => hasTerm(hay.get(r.id)!, t))) : [];
     return { visible: matched, notFound: missing };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, terms, view]);

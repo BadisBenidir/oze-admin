@@ -45,6 +45,11 @@ const isDone = (r: Row) =>
 const receiveOnly = (r: Row) => r.fulfillment_status === 'delivery_requested' || r.fulfillment_status === 'stock';
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// Références sans séparateurs : « 89436193 » trouve « 894-36193 » (Aucnet),
+// « oze b2b 5740 » trouve « OZE-B2B-2026-5740 »…
+const compact = (s: string) => s.replace(/[\s./_-]+/g, '');
+/** La recherche (déjà normalisée) est dans le texte, avec ou sans séparateurs. */
+const hasTerm = (hay: string, t: string) => hay.includes(t) || (compact(t).length >= 4 && compact(hay).includes(compact(t)));
 
 /**
  * Onglet « Prêt à la livraison » : tous les articles B2B pas encore prêts
@@ -140,15 +145,15 @@ export const ReadyToShipManager: React.FC = () => {
     const inTab = rows.filter(inCurrentTab);
     if (terms.length === 0) return { visible: inTab, inOtherTab: [] as string[], notFound: [] as string[] };
     const hay = new Map(rows.map((r) => [r.id, haystackOf(r)]));
-    const matches = (r: Row) => terms.some((t) => hay.get(r.id)!.includes(t));
+    const matches = (r: Row) => terms.some((t) => hasTerm(hay.get(r.id)!, t));
     const matchedHere = inTab.filter(matches);
     const matchedOther = rows.filter((r) => !inCurrentTab(r) && matches(r));
     const other: string[] = [];
     const missing: string[] = [];
     if (terms.length > 1) {
       for (const t of terms) {
-        if (inTab.some((r) => hay.get(r.id)!.includes(t))) continue;
-        if (matchedOther.some((r) => hay.get(r.id)!.includes(t))) other.push(t);
+        if (inTab.some((r) => hasTerm(hay.get(r.id)!, t))) continue;
+        if (matchedOther.some((r) => hasTerm(hay.get(r.id)!, t))) other.push(t);
         else missing.push(t);
       }
     }
