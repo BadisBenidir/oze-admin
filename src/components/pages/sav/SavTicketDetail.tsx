@@ -8,6 +8,7 @@ import { B2BOrderDetailModal } from '../b2b/B2BOrderDetailModal';
 import { useSavAssignees, useSavQuickReplies, useSavTicketDetail, SavEvent, SavRefundAction } from '../../../hooks/useSavAdmin';
 import { SavRefundModal } from './SavRefundModal';
 import { SavShippingRefunds } from './SavShippingRefund';
+import { SavSubscriptionGift } from './SavSubscriptionGift';
 import { SavReplyBox, SavThread, SavAttachmentList, SavTypingIndicator, useSignedAttachmentUrls } from '../../sav/SavThread';
 import { savBroadcast, useSavTicketLive } from '../../../hooks/useSavLive';
 import { invokeEdgeFunction } from '../../../utils/invokeEdgeFunction';
@@ -58,6 +59,8 @@ const eventLabel = (e: SavEvent, assigneeName: (id: string | null) => string) =>
       return 'Réponse envoyée au client';
     case 'note':
       return 'Note interne ajoutée';
+    case 'subscription_gift':
+      return e.new_value || "Mois d'abonnement offert";
     case 'client_reply':
       return 'Message du client';
     default:
@@ -773,7 +776,17 @@ export const SavTicketDetail: React.FC<{ ticketId: string; onBack: () => void; o
                   {client.account_type === 'subscriber' ? 'Abonné Club B2B' : 'Entreprise'} · compte {client.status}
                   {client.subscription_status ? ` · abonnement ${client.subscription_status}` : ''}
                   {client.subscription_plan ? ` (${client.subscription_plan})` : ''}
+                  {client.subscription_current_period_end && (
+                    <>
+                      {' · '}
+                      {client.subscription_cancel_at_period_end || client.subscription_status === 'canceled' ? 'fin le ' : 'prochaine échéance le '}
+                      {new Date(client.subscription_current_period_end).toLocaleDateString('fr-FR')}
+                    </>
+                  )}
                 </div>
+              )}
+              {client?.account_type === 'subscriber' && can('accounts') && (
+                <SavSubscriptionGift resellerId={ticket.reseller_id} ticketId={ticket.id} onDone={afterRefund} />
               )}
             </dl>
           </Section>

@@ -231,6 +231,8 @@ export interface SavClientInfo {
   status: string | null;
   subscription_status: string | null;
   subscription_plan: string | null;
+  subscription_current_period_end?: string | null;
+  subscription_cancel_at_period_end?: boolean | null;
   contact_phone: string | null;
   contact_email: string | null;
 }
@@ -282,7 +284,7 @@ export const useSavTicketDetail = (ticketId: string | null) => {
         .limit(20),
       supabase
         .from('resellers')
-        .select('company_name, account_type, status, subscription_status, subscription_plan, contact_phone, contact_email')
+        .select('company_name, account_type, status, subscription_status, subscription_plan, subscription_current_period_end, subscription_cancel_at_period_end, contact_phone, contact_email')
         .eq('id', mapped.reseller_id)
         .maybeSingle(),
       mapped.conversation_id
