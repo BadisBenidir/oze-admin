@@ -128,12 +128,8 @@ export const useEntrupyCertificates = (isAdmin: boolean = false) => {
     certUrl: string,
     pdfPath: string | null = null
   ): Promise<{ success: boolean; error?: string }> => {
-    const { error: rpcError } = await supabase.rpc('admin_import_entrupy_certificate', {
-      p_order_item_id: itemId,
-      p_cert_url: certUrl,
-      p_pdf_path: pdfPath,
-    });
-    if (rpcError) return { success: false, error: rpcError.message };
+    const result = await importEntrupyCertificate(itemId, certUrl, pdfPath);
+    if (!result.success) return result;
     await fetchItems();
     return { success: true };
   };
@@ -151,16 +147,7 @@ export const useEntrupyCertificates = (isAdmin: boolean = false) => {
   /** Upload d'un PDF dans le bucket public `entrupy-certificates` — même
    * pattern que products-images (CreateProduct.tsx), pas d'URL signée dans
    * ce repo. Renvoie l'URL publique + le chemin de stockage. */
-  const uploadPdf = async (itemId: string, file: File): Promise<{ success: boolean; url?: string; path?: string; error?: string }> => {
-    const fileName = `${itemId}-${Date.now()}.pdf`;
-    const { error: uploadError } = await supabase.storage
-      .from('entrupy-certificates')
-      .upload(fileName, file, { cacheControl: '3600', upsert: false, contentType: 'application/pdf' });
-    if (uploadError) return { success: false, error: uploadError.message };
-
-    const { data } = supabase.storage.from('entrupy-certificates').getPublicUrl(fileName);
-    return { success: true, url: data.publicUrl, path: fileName };
-  };
+  const uploadPdf = uploadEntrupyPdf;
 
   return { items, loading, error, refresh: fetchItems, importCertificate, uploadPdf, deleteCertificate };
 };
@@ -241,4 +228,32 @@ export const useEntrupyManualAdjustment = (isAdmin: boolean = false) => {
   };
 
   return { count, loading, saving, setCount };
+};
+
+/** Enregistre le certificat (lien ou PDF déjà déposé) sur la ligne de commande. */
+export const importEntrupyCertificate = async (
+  itemId: string,
+  certUrl: string,
+  pdfPath: string | null = null
+): Promise<{ success: boolean; error?: string }> => {
+  const { error: rpcError } = await supabase.rpc('admin_import_entrupy_certificate', {
+    p_order_item_id: itemId,
+    p_cert_url: certUrl,
+    p_pdf_path: pdfPath,
+  });
+  return rpcError ? { success: false, error: rpcError.message } : { success: true };
+};
+
+/** Upload d'un PDF dans le bucket public `entrupy-certificates` — même
+ * pattern que products-images (CreateProduct.tsx), pas d'URL signée dans
+ * ce repo. Renvoie l'URL publique + le chemin de stockage. */
+export const uploadEntrupyPdf = async (itemId: string, file: File): Promise<{ success: boolean; url?: string; path?: string; error?: string }> => {
+  const fileName = `${itemId}-${Date.now()}.pdf`;
+  const { error: uploadError } = await supabase.storage
+    .from('entrupy-certificates')
+    .upload(fileName, file, { cacheControl: '3600', upsert: false, contentType: 'application/pdf' });
+  if (uploadError) return { success: false, error: uploadError.message };
+
+  const { data } = supabase.storage.from('entrupy-certificates').getPublicUrl(fileName);
+  return { success: true, url: data.publicUrl, path: fileName };
 };

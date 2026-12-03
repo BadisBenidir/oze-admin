@@ -8,6 +8,7 @@ import { CancelShipmentItemsModal } from './CancelShipmentItemsModal';
 import { MergeShipmentsModal } from './MergeShipmentsModal';
 import { useDownloadShipmentLabel } from '../../../hooks/useDownloadShipmentLabel';
 import { LabelShareModal } from './LabelShareModal';
+import { EntrupyCertBadge } from './EntrupyCertBadge';
 import { useSendcloudSync } from '../../../hooks/useSendcloudSync';
 import { supabase } from '../../../lib/supabase';
 import { invokeEdgeFunction } from '../../../utils/invokeEdgeFunction';
@@ -73,9 +74,10 @@ interface ShippedItemRowProps {
   onToggleSelect: (itemId: string) => void;
   /** Ouvre la fiche produit (clic sur la photo ou le nom). */
   onOpenProduct: (productId: string) => void;
+  onCertSaved: () => void;
 }
 
-const ShippedItemRow: React.FC<ShippedItemRowProps> = ({ item, onRevert, onBackToReady, reverting, splitMode, selected, onToggleSelect, onOpenProduct }) => {
+const ShippedItemRow: React.FC<ShippedItemRowProps> = ({ item, onRevert, onBackToReady, reverting, splitMode, selected, onToggleSelect, onOpenProduct, onCertSaved }) => {
   const open = item.product_id ? () => onOpenProduct(item.product_id) : undefined;
   const product = item.product;
   const image = product?.images?.[product.main_image_index] || product?.images?.[0];
@@ -113,17 +115,13 @@ const ShippedItemRow: React.FC<ShippedItemRowProps> = ({ item, onRevert, onBackT
         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
           {itemFulfillmentBadge(item.fulfillment_status)}
           {item.entrupy_requested && (
-            item.entrupy_status === 'completed' && item.entrupy_cert_url ? (
-              <a href={item.entrupy_cert_url} target="_blank" rel="noopener noreferrer" title="Ouvrir le certificat">
-                <Badge variant="success">
-                  <BadgeCheck className="h-3 w-3 mr-1" /> Certificat Entrupy joint
-                </Badge>
-              </a>
-            ) : (
-              <Badge variant="danger">
-                <BadgeCheck className="h-3 w-3 mr-1" /> Certificat Entrupy à faire avant envoi
-              </Badge>
-            )
+            <EntrupyCertBadge
+              itemId={item.id}
+              productName={product?.name || 'Article'}
+              status={item.entrupy_status}
+              certUrl={item.entrupy_cert_url}
+              onSaved={onCertSaved}
+            />
           )}
         </div>
       </div>
@@ -786,6 +784,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({ shipme
                       selected={selectedForSplit.has(item.id)}
                       onToggleSelect={toggleSelectForSplit}
                       onOpenProduct={setViewingProductId}
+                      onCertSaved={onGenerated}
                     />
                   ))}
                 </div>

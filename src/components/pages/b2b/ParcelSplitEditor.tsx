@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Truck, AlertCircle, CheckCircle, ExternalLink, FileDown, Eye, BadgeCheck, X, PackageX, Undo2 } from 'lucide-react';
-import { Badge } from '../../ui/Badge';
+import { Plus, Truck, AlertCircle, CheckCircle, ExternalLink, FileDown, Eye, X, PackageX, Undo2 } from 'lucide-react';
 import { AdminShipmentItem } from '../../../hooks/useAdminShipments';
 import { useGenerateShipmentLabels, ParcelResult, CarrierOverride } from '../../../hooks/useGenerateShipmentLabels';
 import { useDownloadShipmentLabel } from '../../../hooks/useDownloadShipmentLabel';
 import { LabelShareModal } from './LabelShareModal';
+import { EntrupyCertBadge } from './EntrupyCertBadge';
 import { ProductDetail } from '../ProductDetail';
 import { isPlausiblePhone } from '../../../utils/phoneValidation';
 import { cancelEntrupyCertificate } from '../../../hooks/useCancelOrderItem';
@@ -267,17 +267,13 @@ export const ParcelSplitEditor: React.FC<ParcelSplitEditorProps> = ({ shipmentId
                             </p>
                             {item.entrupy_requested && (
                               <div className="mt-1 flex items-center gap-1.5">
-                                {item.entrupy_status === 'completed' && item.entrupy_cert_url ? (
-                                  <a href={item.entrupy_cert_url} target="_blank" rel="noopener noreferrer" title="Ouvrir le certificat">
-                                    <Badge variant="success">
-                                      <BadgeCheck className="h-3 w-3 mr-1" /> Certificat Entrupy joint
-                                    </Badge>
-                                  </a>
-                                ) : (
-                                  <Badge variant="danger">
-                                    <BadgeCheck className="h-3 w-3 mr-1" /> Certificat Entrupy à faire avant envoi
-                                  </Badge>
-                                )}
+                                <EntrupyCertBadge
+                                  itemId={item.id}
+                                  productName={product?.name || 'Article'}
+                                  status={item.entrupy_status}
+                                  certUrl={item.entrupy_cert_url}
+                                  onSaved={onGenerated}
+                                />
                                 <button
                                   type="button"
                                   onClick={() => handleCancelEntrupy(item.id)}
