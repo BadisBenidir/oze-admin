@@ -213,9 +213,21 @@ export const ParcelSplitEditor: React.FC<ParcelSplitEditorProps> = ({ shipmentId
             </div>
           ))}
           {stillPendingCount > 0 && (
-            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
-              {stillPendingCount} article{stillPendingCount > 1 ? 's' : ''} reste{stillPendingCount > 1 ? 'nt' : ''} en attente — vous pouvez relancer une génération ci-dessus pour ce qui n'a pas encore été expédié.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2">
+              <span>
+                {stillPendingCount} article{stillPendingCount > 1 ? 's' : ''} reste{stillPendingCount > 1 ? 'nt' : ''} en attente, pas encore expédié{stillPendingCount > 1 ? 's' : ''}.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setParcels([{ items: items.map((i) => i.id) }]);
+                  setResults(null);
+                }}
+                className="rounded-md bg-amber-600 px-2.5 py-1 font-medium text-white hover:bg-amber-700"
+              >
+                Relancer une génération
+              </button>
+            </div>
           )}
         </div>
       )}

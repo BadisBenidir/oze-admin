@@ -196,9 +196,10 @@ const fetchShippingMethods = async (
   publicKey: string,
   secretKey: string,
   toCountry: string,
-  servicePointId: string,
+  servicePointId: string | null,
 ): Promise<SendcloudShippingMethod[]> => {
-  const url = `https://panel.sendcloud.sc/api/v2/shipping_methods?to_country=${encodeURIComponent(toCountry)}&service_point_id=${encodeURIComponent(servicePointId)}`;
+  const url = `https://panel.sendcloud.sc/api/v2/shipping_methods?to_country=${encodeURIComponent(toCountry)}` +
+    (servicePointId ? `&service_point_id=${encodeURIComponent(servicePointId)}` : '');
   const res = await fetch(url, { headers: { Authorization: 'Basic ' + btoa(`${publicKey}:${secretKey}`) } });
   const data = await res.json().catch(() => null) as { shipping_methods?: SendcloudShippingMethod[] } | null;
   return Array.isArray(data?.shipping_methods) ? data!.shipping_methods! : [];
@@ -208,8 +209,11 @@ const fetchShippingMethods = async (
 // dont la tranche de poids couvre le colis (ex. 8742 pour 0.5-1kg, 8743 pour
 // 1-2kg) — la sélection se fait uniquement sur les données retournées par
 // Sendcloud pour CE compte, jamais sur un id ou un carrier deviné à l'avance.
-const selectShippingMethod = (methods: SendcloudShippingMethod[], weightKg: number): SendcloudShippingMethod | null => {
-  const eligible = methods.filter((m) => m.service_point_input && m.service_point_input !== 'none');
+// home = true : livraison à domicile, seules les méthodes SANS point relais.
+const selectShippingMethod = (methods: SendcloudShippingMethod[], weightKg: number, home = false): SendcloudShippingMethod | null => {
+  const eligible = methods.filter((m) =>
+    home ? !m.service_point_input || m.service_point_input === 'none' : m.service_point_input && m.service_point_input !== 'none'
+  );
   // Méthodes « QR code » (dépôt sans étiquette) : Sendcloud ne renvoie qu'un
   // QR code au lieu d'un bordereau imprimable — à n'utiliser qu'en dernier recours.
   const isQr = (m: SendcloudShippingMethod) => /\bqr\b|qr[ -]?code|label[ -]?less|paperless|sans [ée]tiquette/i.test(m.name);
@@ -483,6 +487,21 @@ Deno.serve(async (req: Request) => {
       }, 400);
     }
 
+    // Domicile hors France (cas réel : Eupen, Belgique) : sans ship_with,
+    // Sendcloud ne trouvait aucune option (« No shipping option could be
+    // found… »). Comme pour le point relais international, la méthode est
+    // prise parmi celles réellement actives sur ce compte pour ce pays
+    // (méthodes domicile uniquement), par tranche de poids dans la boucle.
+    const homeCountry = shipment.delivery_type !== 'point_relais' ? String(toAddress.country_code || 'FR') : 'FR';
+    const isInternationalHome = shipment.delivery_type !== 'point_relais' && homeCountry !== 'FR';
+    const homeMethodsAll = isInternationalHome
+      ? await fetchShippingMethods(sendcloudPublicKey, sendcloudSecretKey, homeCountry, null)
+      : [];
+    const homeMethods = carrierOverride
+      ? homeMethodsAll.filter((m) => (carrierOverride === 'mondial_relay') === m.carrier.toLowerCase().includes('mondial'))
+      : homeMethodsAll;
+    if (isInternationalHome) console.log('[Sendcloud] Méthodes domicile actives', homeCountry, homeMethodsAll);
+
     // Les colis en échec d'un essai précédent sont remplacés par cette
     // nouvelle tentative : on les supprime pour que la numérotation reparte
     // des colis réellement créés (sinon un seul colis affichait "Colis 2"
@@ -565,6 +584,24 @@ Deno.serve(async (req: Request) => {
         parcelShipWith = { type: 'shipping_option_code', properties: { shipping_option_code: optionCode } };
         parcelDeliveryIndicator = `${method.name} - Point Relais International`;
         console.log('[Sendcloud] Méthode internationale résolue pour ce colis', { shipment_id, parcel_index: parcelIndex, weightKg, method, optionCode });
+      } else if (isInternationalHome) {
+        const method = selectShippingMethod(homeMethods, weightKg, true);
+        const optionCode = method ? await resolveShippingOptionCode(sendcloudPublicKey, sendcloudSecretKey, method.id) : null;
+        if (!method || !optionCode) {
+          const available = homeMethodsAll.filter((m) => !m.service_point_input || m.service_point_input === 'none').map((m) => `${m.name} (${m.min_weight}-${m.max_weight} kg)`).join(', ');
+          const errorMessage = !method
+            ? `Aucune méthode de livraison à domicile active pour ${homeCountry} (${weightKg.toFixed(2)} kg${carrierOverride ? `, ${carrierOverride === 'mondial_relay' ? 'Mondial Relay' : 'Colissimo'} imposé` : ''}) sur ce compte Sendcloud${available ? ` (disponibles : ${available})` : ''}. Activez une méthode domicile pour ce pays dans Sendcloud (Settings → Carriers), ou repassez le transporteur sur « Automatique ».`
+            : `Méthode "${method.name}" (id ${method.id}) trouvée mais impossible à traduire en code d'expédition v3 via l'endpoint de compatibilité Sendcloud.`;
+          await adminClient.from('shipment_parcels').insert({
+            shipment_id, parcel_index: parcelIndex, status: 'failed', weight_kg: weightKg, error_message: errorMessage,
+          });
+          results.push({ parcel_index: parcelIndex, item_ids: parcel.item_ids, status: 'failed', carrier: null, error: errorMessage });
+          continue;
+        }
+        parcelCarrier = method.carrier.toLowerCase().includes('mondial') ? 'mondial_relay' : 'colissimo';
+        parcelShipWith = { type: 'shipping_option_code', properties: { shipping_option_code: optionCode } };
+        parcelDeliveryIndicator = `${method.name} - Domicile International`;
+        console.log('[Sendcloud] Méthode domicile internationale résolue', { shipment_id, parcel_index: parcelIndex, weightKg, method, optionCode });
       }
 
       // apply_shipping_rules: false — cas réel qui cassait Jette (Belgique)
