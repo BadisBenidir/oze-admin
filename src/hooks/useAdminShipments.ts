@@ -21,6 +21,7 @@ export interface AdminShipmentItem {
     product_code: string | null;
     reference: string | null;
     b2b_reference: string | null;
+    source_reference: string | null;
     condition: string | null;
     sale_price: number;
     brand: { name: string } | null;
@@ -142,7 +143,7 @@ export const useAdminShipments = (isAuthenticated: boolean = false, statuses: Ad
           .from('order_items')
           .select(
             'id, line_total, insured, insurance_cost, entrupy_requested, entrupy_cost, entrupy_status, entrupy_cert_url, fulfillment_status, parcel_id, product_id, shipment_id, order:orders(order_number, payment_status, stripe_payment_intent_id), ' +
-            'product:products(name, images, main_image_index, product_code, reference, b2b_reference, condition, sale_price, brand:brands(name))'
+            'product:products(name, images, main_image_index, product_code, reference, b2b_reference, source_reference, condition, sale_price, brand:brands(name))'
           )
           .in('shipment_id', shipmentIds),
         supabase

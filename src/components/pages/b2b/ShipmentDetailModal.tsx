@@ -27,7 +27,7 @@ interface RemovedItem {
   id: string;
   fulfillment_status: string;
   order?: { order_number: string | null } | null;
-  product: Pick<NonNullable<AdminShipmentItem['product']>, 'name' | 'images' | 'main_image_index' | 'product_code' | 'reference' | 'b2b_reference' | 'brand'> | null;
+  product: Pick<NonNullable<AdminShipmentItem['product']>, 'name' | 'images' | 'main_image_index' | 'product_code' | 'reference' | 'b2b_reference' | 'source_reference' | 'brand'> | null;
 }
 
 const itemRef = (item: Pick<AdminShipmentItem, 'product'> | RemovedItem) =>
@@ -111,6 +111,9 @@ const ShippedItemRow: React.FC<ShippedItemRowProps> = ({ item, onRevert, onBackT
         <p className="text-xs text-gray-500">
           {product?.brand?.name && <span>{product.brand.name} · </span>}
           Réf. {itemRef(item)}
+          {product?.source_reference && (
+            <span> · Fourn. <span className="font-mono font-semibold text-gray-800">{product.source_reference}</span></span>
+          )}
         </p>
         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
           {itemFulfillmentBadge(item.fulfillment_status)}
@@ -193,7 +196,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({ shipme
   const loadRemovedItems = useCallback(async (shipmentId: string) => {
     const { data, error } = await supabase
       .from('order_items')
-      .select('id, fulfillment_status, product:products(name, images, main_image_index, product_code, reference, b2b_reference, brand:brands(name))')
+      .select('id, fulfillment_status, product:products(name, images, main_image_index, product_code, reference, b2b_reference, source_reference, brand:brands(name))')
       .eq('removed_from_shipment_id', shipmentId)
       .in('fulfillment_status', ['received', 'ready_to_ship'])
       .is('shipment_id', null)
@@ -212,7 +215,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({ shipme
   const loadReadyItems = useCallback(async (profileId: string, own: string) => {
     const { data, error } = await supabase
       .from('order_items')
-      .select('id, fulfillment_status, removed_from_shipment_id, product:products(name, images, main_image_index, product_code, reference, b2b_reference, brand:brands(name)), order:orders!inner(order_number, placed_by_profile_id, order_channel)')
+      .select('id, fulfillment_status, removed_from_shipment_id, product:products(name, images, main_image_index, product_code, reference, b2b_reference, source_reference, brand:brands(name)), order:orders!inner(order_number, placed_by_profile_id, order_channel)')
       .eq('order.placed_by_profile_id', profileId)
       .eq('order.order_channel', 'b2b')
       .in('fulfillment_status', ['received', 'ready_to_ship'])
@@ -682,6 +685,9 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({ shipme
                           <p className="text-xs text-gray-600">
                             {item.product?.brand?.name && <span>{item.product.brand.name} · </span>}
                             Réf. {itemRef(item)}
+                            {item.product?.source_reference && (
+                              <span> · Fourn. <span className="font-mono font-semibold text-gray-800">{item.product.source_reference}</span></span>
+                            )}
                             {item.order?.order_number && <span> · {item.order.order_number}</span>}
                           </p>
                           <Badge variant={item.fulfillment_status === 'ready_to_ship' ? 'success' : 'info'}>
@@ -725,6 +731,9 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({ shipme
                           <p className="text-xs text-gray-600">
                             {item.product?.brand?.name && <span>{item.product.brand.name} · </span>}
                             Réf. {itemRef(item)}
+                            {item.product?.source_reference && (
+                              <span> · Fourn. <span className="font-mono font-semibold text-gray-800">{item.product.source_reference}</span></span>
+                            )}
                           </p>
                         </div>
                         {shipment.status !== 'cancelled' && (

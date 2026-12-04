@@ -263,6 +263,9 @@ export const ParcelSplitEditor: React.FC<ParcelSplitEditorProps> = ({ shipmentId
                             <p className="text-xs text-gray-500">
                               {product?.brand?.name && <span>{product.brand.name} · </span>}
                               Réf. {itemRef(item)}
+                              {product?.source_reference && (
+                                <span> · Fourn. <span className="font-mono font-semibold text-gray-800">{product.source_reference}</span></span>
+                              )}
                               {product?.condition && <span> · État {product.condition}</span>}
                             </p>
                             {item.entrupy_requested && (
