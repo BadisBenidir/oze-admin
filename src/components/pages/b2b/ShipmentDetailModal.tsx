@@ -494,7 +494,7 @@ export const ShipmentDetailModal: React.FC<ShipmentDetailModalProps> = ({ shipme
             <div>
               <h3 className="text-lg font-semibold text-gray-900">{shipment.requester.fullName}</h3>
               <p className="text-sm text-gray-500 mt-1">
-                {shipment.companyName} — demandé le {new Date(shipment.requested_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })}
+                {shipment.companyName} — demandé le {new Date(shipment.requested_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })} à {new Date(shipment.requested_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
