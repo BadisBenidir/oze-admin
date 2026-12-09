@@ -67,7 +67,7 @@ Deno.serve(async (req: Request) => {
     if (!(await hasAdminAccess(callerClient, user.id, 'accounts'))) return json({ error: 'Action réservée aux administrateurs (droit « comptes »)' }, 403);
 
     const { action = 'gift', resellerId, ticketId } = await req.json();
-    if (!resellerId || !['preview', 'gift'].includes(action)) return json({ error: 'Requête invalide' }, 400);
+    if (!resellerId || !['preview', 'gift', 'revoke'].includes(action)) return json({ error: 'Requête invalide' }, 400);
 
     const admin = createClient(supabaseUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
     const { data: reseller } = await admin
@@ -90,6 +90,39 @@ Deno.serve(async (req: Request) => {
       if (error) console.warn('[admin-gift-subscription-month] journal SAV :', error.message);
     };
 
+    // Mois offert annulable ? (abonnement créé par un mois offert, ou coupon
+    // « mois offert » en attente sur un abonnement en cours).
+    const isGiftSub = !!sub && sub.metadata?.gift === 'sav_free_month' && ['trialing', 'active', 'past_due'].includes(sub.status);
+    let giftDiscountId: string | null = null;
+    if (sub && !isGiftSub && ACTIVE.includes(sub.status)) {
+      const exp = await stripe.subscriptions.retrieve(sub.id, { expand: ['discounts'] });
+      const d = ((exp.discounts || []) as (string | Stripe.Discount)[]).find((x) => typeof x === 'object' && x.coupon?.id === GIFT_COUPON);
+      giftDiscountId = d && typeof d === 'object' ? d.id : null;
+    }
+
+    if (action === 'revoke') {
+      if (isGiftSub) {
+        await stripe.subscriptions.cancel(sub!.id);
+        await admin
+          .from('resellers')
+          .update({ status: 'suspended', subscription_status: 'canceled', subscription_cancel_at_period_end: false, subscription_current_period_end: new Date().toISOString() })
+          .eq('id', reseller.id);
+        await logTicket('↩️ Mois d\'abonnement offert annulé : abonnement offert arrêté, compte suspendu.');
+        return json({ success: true, summary: 'Mois offert annulé : abonnement offert arrêté, compte de nouveau suspendu.' });
+      }
+      if (giftDiscountId) {
+        const exp = await stripe.subscriptions.retrieve(sub!.id, { expand: ['discounts'] });
+        const keep = ((exp.discounts || []) as (string | Stripe.Discount)[])
+          .map((x) => (typeof x === 'string' ? x : x.id))
+          .filter((id) => id !== giftDiscountId);
+        await stripe.subscriptions.update(sub!.id, { discounts: keep.map((id) => ({ discount: id })) });
+        await logTicket('↩️ Mois d\'abonnement offert annulé : la prochaine échéance sera facturée normalement.');
+        return json({ success: true, summary: 'Mois offert annulé : la prochaine échéance sera facturée normalement.' });
+      }
+      return json({ error: 'Aucun mois offert en cours à annuler pour cet abonné' }, 400);
+    }
+    const revocable = isGiftSub || !!giftDiscountId;
+
     // 1. Abonnement en cours : prochaine échéance offerte.
     if (sub && ACTIVE.includes(sub.status)) {
       // Remises en place (ex. prix fixé à vie) : conservées, le mois offert s'y ajoute.
@@ -100,9 +133,12 @@ Deno.serve(async (req: Request) => {
       );
       const end = periodEnd(sub);
       const nextDate = end ? new Date(end * 1000) : null;
-      if (already) return json({ error: `Un mois offert est déjà programmé (échéance du ${nextDate ? frDate(nextDate) : '—'})` }, 400);
+      if (already) {
+        const msg = `Un mois offert est déjà programmé (échéance du ${nextDate ? frDate(nextDate) : '—'})`;
+        return action === 'preview' ? json({ mode: 'already', summary: msg, revocable, can_gift: false }) : json({ error: msg }, 400);
+      }
       const summary = `Prochaine échéance${nextDate ? ` du ${frDate(nextDate)}` : ''} offerte (0 €), les suivantes reprennent normalement.`;
-      if (action === 'preview') return json({ mode: 'next_invoice', summary, cancel_at_period_end: sub.cancel_at_period_end });
+      if (action === 'preview') return json({ mode: 'next_invoice', summary, cancel_at_period_end: sub.cancel_at_period_end, revocable });
       if (sub.cancel_at_period_end) {
         return json({ error: "L'abonné a programmé sa résiliation : il n'y aura pas d'échéance suivante à offrir. Attendez la fin de son abonnement pour lui offrir un mois." }, 400);
       }
@@ -123,7 +159,7 @@ Deno.serve(async (req: Request) => {
     if (sub && sub.status === 'trialing' && sub.trial_end) {
       const newEnd = plusOneMonth(new Date(sub.trial_end * 1000));
       const summary = `Mois offert prolongé jusqu'au ${frDate(newEnd)}.`;
-      if (action === 'preview') return json({ mode: 'extend_trial', summary });
+      if (action === 'preview') return json({ mode: 'extend_trial', summary, revocable });
       await stripe.subscriptions.update(sub.id, { trial_end: Math.floor(newEnd.getTime() / 1000), proration_behavior: 'none' });
       await admin.from('resellers').update({ subscription_current_period_end: newEnd.toISOString() }).eq('id', reseller.id);
       await logTicket(`🎁 Mois d'abonnement offert : ${summary}`);
@@ -143,7 +179,7 @@ Deno.serve(async (req: Request) => {
     const end = plusOneMonth(new Date());
     const planLabel = plan === 'drops' ? 'Pass Drops' : 'Pass Revendeur';
     const summary = `${planLabel} offert jusqu'au ${frDate(end)}, sans engagement : compte réactivé tout de suite, aucun prélèvement, l'abonnement s'arrête seul à la fin.`;
-    if (action === 'preview') return json({ mode: 'new_trial', summary });
+    if (action === 'preview') return json({ mode: 'new_trial', summary, revocable });
 
     const created = await stripe.subscriptions.create({
       customer: customerId,

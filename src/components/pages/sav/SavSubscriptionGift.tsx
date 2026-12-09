@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Gift, Loader2, X } from 'lucide-react';
+import { Gift, Loader2, Undo2, X } from 'lucide-react';
 import { invokeEdgeFunction } from '../../../utils/invokeEdgeFunction';
 
 interface Props {
@@ -16,6 +16,8 @@ interface Props {
 export const SavSubscriptionGift: React.FC<Props> = ({ resellerId, ticketId, onDone }) => {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  const [revocable, setRevocable] = useState(false);
+  const [canGift, setCanGift] = useState(true);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,20 +26,25 @@ export const SavSubscriptionGift: React.FC<Props> = ({ resellerId, ticketId, onD
   useEffect(() => {
     if (!open) return;
     setPreview(null);
+    setRevocable(false);
+    setCanGift(true);
     setError(null);
     setDone(null);
     setLoading(true);
-    invokeEdgeFunction<{ summary: string }>('admin-gift-subscription-month', { action: 'preview', resellerId }).then(({ data, error: e }) => {
+    invokeEdgeFunction<{ summary: string; revocable?: boolean; can_gift?: boolean }>('admin-gift-subscription-month', { action: 'preview', resellerId }).then(({ data, error: e }) => {
       setLoading(false);
-      if (e) setError(e);
-      else setPreview(data?.summary || null);
+      if (e) return setError(e);
+      setPreview(data?.summary || null);
+      setRevocable(!!data?.revocable);
+      setCanGift(data?.can_gift !== false);
     });
   }, [open, resellerId]);
 
-  const confirm = async () => {
+  const run = async (action: 'gift' | 'revoke') => {
+    if (action === 'revoke' && !window.confirm("Annuler le mois offert ? S'il s'agit d'un abonnement offert à un ancien abonné, il est arrêté tout de suite et le compte est de nouveau suspendu.")) return;
     setBusy(true);
     setError(null);
-    const { data, error: e } = await invokeEdgeFunction<{ summary: string }>('admin-gift-subscription-month', { action: 'gift', resellerId, ticketId });
+    const { data, error: e } = await invokeEdgeFunction<{ summary: string }>('admin-gift-subscription-month', { action, resellerId, ticketId });
     setBusy(false);
     if (e) return setError(e);
     setDone(data?.summary || 'Mois offert.');
@@ -80,9 +87,18 @@ export const SavSubscriptionGift: React.FC<Props> = ({ resellerId, ticketId, onD
               <button onClick={() => setOpen(false)} disabled={busy} className="rounded-lg bg-gray-100 px-4 py-2 text-sm text-gray-700 hover:bg-gray-200">
                 {done ? 'Fermer' : 'Annuler'}
               </button>
-              {!done && (
+              {!done && revocable && (
                 <button
-                  onClick={confirm}
+                  onClick={() => run('revoke')}
+                  disabled={busy || loading}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                >
+                  <Undo2 className="h-4 w-4" /> Annuler le mois offert
+                </button>
+              )}
+              {!done && canGift && (
+                <button
+                  onClick={() => run('gift')}
                   disabled={busy || loading || !preview}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-violet-700 px-4 py-2 text-sm font-medium text-white hover:bg-violet-800 disabled:opacity-50"
                 >
