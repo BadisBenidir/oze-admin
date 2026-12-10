@@ -154,12 +154,12 @@ const FAQ = [
   {
     q: 'Quels moyens de paiement sont acceptés ?',
     short: 'Quels moyens de paiement ?',
-    a: 'Carte bancaire (paiement sécurisé Stripe), solde de votre portefeuille B2B, ou une combinaison des deux. Le portefeuille se recharge par carte, avec 5 € offerts pour chaque tranche de 100 € rechargés. Une commande n\'est confirmée qu\'après encaissement effectif. Les lots remportés aux enchères sont à régler sous 24h, sous peine d\x27une pénalité de retard de 5 % du prix du lot par jour.',
+    a: 'Carte bancaire (paiement sécurisé Stripe), solde de votre portefeuille B2B, ou une combinaison des deux. Le portefeuille se recharge par carte ou par virement : par virement, 5 € offerts pour chaque tranche de 100 € reçue (à partir de 100 €). Une commande n\'est confirmée qu\'après encaissement effectif. Les lots remportés aux enchères sont à régler sous 24h, sous peine d\x27une pénalité de retard de 5 % du prix du lot par jour.',
   },
   {
     q: 'Y a-t-il des remises pour les commandes en volume ?',
     short: 'Des remises sur le volume ?',
-    a: 'Oui, elles s\'appliquent automatiquement : -5 % dès 5 articles et -10 % dès 10 articles dans une même commande. Elles se cumulent avec le bonus de recharge du portefeuille.',
+    a: 'Oui, elles s\'appliquent automatiquement : -5 % dès 5 articles et -10 % dès 10 articles dans une même commande. Elles se cumulent avec le bonus des recharges par virement.',
   },
   {
     q: 'Que se passe-t-il si une pièce présente un défaut ?',
@@ -729,15 +729,15 @@ export const B2BLanding: React.FC = () => {
                 <h3 className="text-xs font-semibold leading-tight tracking-tight sm:mt-6 sm:text-xl">Portefeuille rechargeable</h3>
               </div>
               <p className="mt-2 hidden text-sm leading-relaxed text-gray-600 sm:block">
-                Rechargez votre solde par carte et payez vos commandes, enchères et livraisons en un clic.
+                Rechargez votre solde par carte ou par virement et payez vos commandes, enchères et livraisons en un clic.
               </p>
               <div className="mt-2.5 rounded-xl bg-neutral-50 p-2.5 text-center sm:mt-6 sm:flex sm:items-end sm:gap-3 sm:rounded-2xl sm:p-5 sm:text-left">
                 <span className="block text-xl font-semibold tracking-tight sm:inline sm:text-4xl">+5 €</span>
                 <span className="block text-[10px] leading-tight text-gray-600 sm:inline sm:pb-1 sm:text-sm">
-                  offerts tous les 100 € rechargés
+                  offerts tous les 100 € rechargés par virement
                 </span>
               </div>
-              <p className="mt-3 hidden text-xs text-gray-500 sm:block">Ex. : 300 € rechargés = 315 € crédités sur votre solde.</p>
+              <p className="mt-3 hidden text-xs text-gray-500 sm:block">Ex. : virement de 300 € = 315 € crédités sur votre solde.</p>
             </div>
 
             <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:rounded-3xl sm:p-8">
@@ -763,7 +763,7 @@ export const B2BLanding: React.FC = () => {
                   </div>
                 ))}
               </div>
-              <p className="mt-3 hidden text-xs text-gray-500 sm:block">Cumulables avec le bonus du portefeuille.</p>
+              <p className="mt-3 hidden text-xs text-gray-500 sm:block">Cumulables avec le bonus virement.</p>
             </div>
           </div>
         </div>
