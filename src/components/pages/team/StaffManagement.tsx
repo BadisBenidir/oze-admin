@@ -1,11 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, Plus, UserCog, X } from 'lucide-react';
+import { AlertCircle, Check, Copy, Plus, UserCog, Wand2, X } from 'lucide-react';
 import { Card, CardContent } from '../../ui/Card';
 import { Badge } from '../../ui/Badge';
 import { Toast } from '../../ui/Toast';
 import { supabase, StaffAction, StaffPermissions } from '../../../lib/supabase';
 import { navigationItems } from '../../../config/navigation';
 import { invokeEdgeFunction } from '../../../utils/invokeEdgeFunction';
+
+// Mot de passe facile à dicter / retenir : Mot-Mot-1234 (ex. Sac-Velours-4827).
+const PWD_WORDS = ['Sac', 'Cuir', 'Paris', 'Velours', 'Soleil', 'Jardin', 'Cafe', 'Riviere', 'Orange', 'Piano', 'Lune', 'Nuage', 'Tigre', 'Perle', 'Ocean', 'Cerise', 'Bronze', 'Saphir', 'Marron', 'Etoile', 'Montagne', 'Vanille', 'Corail', 'Olive'];
+const generatePassword = () => {
+  const r = new Uint32Array(3);
+  crypto.getRandomValues(r);
+  const w1 = PWD_WORDS[r[0] % PWD_WORDS.length];
+  let w2 = PWD_WORDS[r[1] % PWD_WORDS.length];
+  if (w2 === w1) w2 = PWD_WORDS[(r[1] + 1) % PWD_WORDS.length];
+  return `${w1}-${w2}-${String(1000 + (r[2] % 9000))}`;
+};
 
 /**
  * Comptes employés (0208, fonction manage-staff) — propriétaire uniquement.
@@ -51,6 +62,7 @@ interface FormState {
 
 const StaffModal: React.FC<{ member: StaffMember | null; onClose: () => void; onSaved: (message: string) => void }> = ({ member, onClose, onSaved }) => {
   const perms = member ? permsOf(member) : null;
+  const [copied, setCopied] = useState(false);
   const [form, setForm] = useState<FormState>({
     first_name: member?.first_name || '',
     last_name: member?.last_name || '',
@@ -146,14 +158,39 @@ const StaffModal: React.FC<{ member: StaffMember | null; onClose: () => void; on
                 <label className="mb-1 block text-xs font-medium text-gray-600">
                   {member ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe'}
                 </label>
-                <input
-                  type="text"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder={member ? 'Laisser vide pour ne pas changer' : '8 caractères minimum'}
-                  autoComplete="new-password"
-                  className={input}
-                />
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={form.password}
+                    onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    placeholder={member ? 'Laisser vide pour ne pas changer' : '8 caractères minimum'}
+                    autoComplete="new-password"
+                    className={`${input} min-w-0 flex-1`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForm({ ...form, password: generatePassword() });
+                      setCopied(false);
+                    }}
+                    title="Générer un mot de passe facile à retenir"
+                    className="inline-flex flex-shrink-0 items-center gap-1 rounded-lg border border-gray-200 px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    <Wand2 className="h-3.5 w-3.5" /> Générer
+                  </button>
+                  {form.password && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(form.password).then(() => setCopied(true)).catch(() => {});
+                      }}
+                      title="Copier le mot de passe"
+                      className="inline-flex flex-shrink-0 items-center rounded-lg border border-gray-200 px-2.5 text-gray-600 hover:bg-gray-50"
+                    >
+                      {copied ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
