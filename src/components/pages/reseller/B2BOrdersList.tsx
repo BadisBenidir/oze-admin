@@ -471,7 +471,7 @@ export const B2BOrdersList: React.FC<B2BOrdersListProps> = ({
                                     </span>
                                     {item.is_loyalty_gift && (
                                       <div className="mt-1">
-                                        <Badge variant="warning">🎁 Cadeau Fidélité offert</Badge>
+                                        <Badge variant="warning">🎁 Offert</Badge>
                                       </div>
                                     )}
                                     {!isCancelled && item.insured && (

@@ -3,7 +3,7 @@ import { supabase } from '../../../lib/supabase';
 import { useResellerAuth } from '../../../hooks/useResellerAuth';
 import { useWallet, WalletTransaction, notifyWalletChanged } from '../../../hooks/useWallet';
 import { invokeEdgeFunction } from '../../../utils/invokeEdgeFunction';
-import { Wallet, PlusCircle, ArrowUpCircle, ArrowDownCircle, RotateCcw, Settings2, AlertCircle, Loader2, Gift, Sparkles, Landmark, CreditCard, Copy, Check, CheckCircle2 } from 'lucide-react';
+import { Wallet, PlusCircle, ArrowUpCircle, ArrowDownCircle, RotateCcw, Settings2, AlertCircle, Loader2, Gift, Landmark, CreditCard, Copy, Check, CheckCircle2 } from 'lucide-react';
 
 const PRESET_AMOUNTS = [100, 500];
 
@@ -30,7 +30,7 @@ const isDebit = (tx: WalletTransaction) => tx.type === 'achat' || (tx.type === '
 
 export const WalletPage: React.FC = () => {
   const { profile } = useResellerAuth();
-  const { balance, error: walletError, refresh: refreshWallet, transactions, loading, topUp, pendingGiftCount, loyaltyProgress } = useWallet(profile?.id);
+  const { balance, error: walletError, refresh: refreshWallet, transactions, loading, topUp } = useWallet(profile?.id);
 
   // Solde réservé par un paiement mixte non terminé (débit « en attente »).
   const reservedAmount = transactions
@@ -226,44 +226,6 @@ export const WalletPage: React.FC = () => {
           >
             {releasing ? 'Un instant…' : 'Annuler ce paiement et récupérer mon solde'}
           </button>
-        </div>
-      )}
-
-      {pendingGiftCount > 0 && (
-        <div className="w-full rounded-xl border-2 border-amber-400 bg-gradient-to-r from-amber-50 to-yellow-50 px-4 py-4 flex items-center gap-3">
-          <span className="text-3xl flex-shrink-0">🎉</span>
-          <div>
-            <p className="text-sm font-semibold text-amber-900">
-              Félicitations, vous avez débloqué {pendingGiftCount} portefeuille{pendingGiftCount > 1 ? 's' : ''} de luxe offert{pendingGiftCount > 1 ? 's' : ''} !
-            </p>
-            <p className="text-xs text-amber-700">
-              Il{pendingGiftCount > 1 ? 's' : ''} sera{pendingGiftCount > 1 ? 'nt' : ''} inclus dans votre prochaine commande B2B.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {!loading && (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
-          <div className="flex items-center gap-2 mb-3">
-            <Sparkles className="h-4 w-4 text-amber-600" />
-            <h4 className="text-sm font-medium text-gray-900">Programme fidélité</h4>
-          </div>
-          <p className="text-xs text-gray-500 mb-2">
-            Débloquez 1 portefeuille de luxe offert (Louis Vuitton, Gucci, Céline...) tous les 1 000 € rechargés.
-          </p>
-          <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-amber-400 to-yellow-500 rounded-full transition-all"
-              style={{ width: `${(loyaltyProgress.progressInTier / loyaltyProgress.tierAmount) * 100}%` }}
-            />
-          </div>
-          <p className="text-xs text-gray-600 mt-2">
-            {loyaltyProgress.progressInTier.toFixed(0)} € / {loyaltyProgress.tierAmount} € rechargés
-            {loyaltyProgress.remainingToNextTier > 0
-              ? ` — plus que ${loyaltyProgress.remainingToNextTier.toFixed(0)} € pour débloquer votre prochain cadeau !`
-              : ' — cadeau en cours d\'attribution !'}
-          </p>
         </div>
       )}
 
