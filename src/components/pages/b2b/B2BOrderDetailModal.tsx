@@ -10,6 +10,7 @@ import { AdminAuctionItem, AuctionRestockAction, CancelAuctionItemResult } from 
 import { CancelAuctionItemModal } from './auctions/CancelAuctionItemModal';
 import { ProductDetail } from '../ProductDetail';
 import { useOrderCreditNotes, downloadCreditNote } from '../../../hooks/useInvoices';
+import { StripeRefundDetails } from './StripeRefundDetails';
 
 // `orders.shipping_address` est stocké dans la forme assemblée par
 // b2b-checkout (address/postcode/city/country/pickup_point_*/delivery_type/
@@ -1091,6 +1092,9 @@ export const B2BOrderDetailModal: React.FC<B2BOrderDetailModalProps> = ({ order,
                                       ))}
                                       {item.refund_status === 'succeeded' && item.refund_error && (
                                         <span className="text-xs text-gray-500">{item.refund_error}</span>
+                                      )}
+                                      {item.refund_status === 'succeeded' && (item.refund_method === 'stripe' || !!item.refund_error) && (
+                                        <StripeRefundDetails orderItemId={item.id} />
                                       )}
                                       {item.refund_status === 'failed' && (
                                         <>

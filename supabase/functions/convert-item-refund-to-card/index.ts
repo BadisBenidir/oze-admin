@@ -249,6 +249,35 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, refunded_amount: refunded, wallet_recredited: round2(r.remainingCents / 100), refund_ids: r.refundIds });
     }
 
+    // ---- Détail Stripe des remboursements carte d'un article (lecture seule) ----
+    if (action === 'refund_details') {
+      if (!order_item_id) return json({ error: 'Requête invalide' }, 400);
+      if (!stripeSecretKey) return json({ error: 'STRIPE_SECRET_KEY manquant côté serveur' }, 500);
+      const { data: it } = await admin.from('order_items').select('stripe_refund_id').eq('id', order_item_id).maybeSingle();
+      const ids = String(it?.stripe_refund_id || '').split(',').map((s) => s.trim()).filter((s) => s.startsWith('re_'));
+      const stripe = new Stripe(stripeSecretKey, { apiVersion: '2024-06-20' });
+      const refunds = [];
+      for (const id of ids) {
+        try {
+          const r = await stripe.refunds.retrieve(id, { expand: ['charge'] });
+          const ch = r.charge && typeof r.charge === 'object' ? r.charge : null;
+          refunds.push({
+            id,
+            amount: r.amount / 100,
+            status: r.status,
+            created: new Date(r.created * 1000).toISOString(),
+            charge_amount: ch ? ch.amount / 100 : null,
+            charge_created: ch ? new Date(ch.created * 1000).toISOString() : null,
+            card_last4: ch?.payment_method_details?.card?.last4 ?? null,
+            card_brand: ch?.payment_method_details?.card?.brand ?? null,
+          });
+        } catch (err) {
+          refunds.push({ id, error: err instanceof Error ? err.message : 'Remboursement illisible' });
+        }
+      }
+      return json({ refunds });
+    }
+
     if (!order_item_id || !['preview', 'convert', 'retry'].includes(action)) return json({ error: 'Requête invalide' }, 400);
     const { data: item } = await admin
       .from('order_items')
