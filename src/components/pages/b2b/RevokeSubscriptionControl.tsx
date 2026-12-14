@@ -32,7 +32,9 @@ export const RevokeSubscriptionControl: React.FC<{
   revokedAt: string | null;
   onChanged: () => void;
   compact?: boolean;
-}> = ({ contactId, name, revokedAt, onChanged, compact }) => {
+  /** Petit bouton texte (liste « À surveiller » des abonnés). */
+  label?: string;
+}> = ({ contactId, name, revokedAt, onChanged, compact, label }) => {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -95,7 +97,16 @@ export const RevokeSubscriptionControl: React.FC<{
 
   return (
     <>
-      {compact ? (
+      {label ? (
+        <button
+          type="button"
+          onClick={start}
+          title="Résilier son abonnement tout de suite (plus aucun prélèvement)"
+          className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+        >
+          <Ban className="h-3 w-3" /> {label}
+        </button>
+      ) : compact ? (
         <button
           type="button"
           onClick={start}
@@ -151,6 +162,9 @@ export const RevokeSubscriptionControl: React.FC<{
               )}
               <ul className="list-disc space-y-1 pl-5 text-gray-600">
                 <li>L'abonnement Stripe est arrêté tout de suite, plus aucun prélèvement.</li>
+                {['past_due', 'unpaid'].includes(preview.subscription_status) && (
+                  <li>Le paiement en échec est abandonné : la facture impayée est annulée chez Stripe, plus aucune relance.</li>
+                )}
                 <li>Il n'a plus accès au catalogue, aux drops, aux enchères ni au sourcing.</li>
                 <li>Il garde son espace pour voir ses commandes, ses factures et son portefeuille.</li>
                 <li>Le remboursement est déduit du CA des abonnements.</li>

@@ -127,6 +127,19 @@ Deno.serve(async (req: Request) => {
         return reply({ error: `Résiliation Stripe impossible : ${err instanceof Error ? err.message : err}` }, 502);
       }
     }
+    // Paiement en échec abandonné : facture(s) impayée(s) annulée(s), plus de relance Stripe.
+    let voidedInvoices = 0;
+    if (['past_due', 'unpaid', 'incomplete'].includes(subscription.status)) {
+      try {
+        const { data: openInvoices } = await stripe.invoices.list({ subscription: subscriptionId, status: 'open', limit: 10 });
+        for (const inv of openInvoices) {
+          await stripe.invoices.voidInvoice(inv.id);
+          voidedInvoices++;
+        }
+      } catch (err) {
+        console.error('[admin-cancel-subscription] annulation facture impayée :', err);
+      }
+    }
     if (club) {
       await admin.from('resellers').update({ subscription_status: 'canceled', subscription_cancel_at_period_end: false }).eq('id', contact.reseller_id);
     } else {
@@ -165,7 +178,7 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    return reply({ ...summary, success: true, refund_id: refundId, refund_error: refundError });
+    return reply({ ...summary, success: true, refund_id: refundId, refund_error: refundError, voided_invoices: voidedInvoices });
   } catch (err) {
     console.error('[admin-cancel-subscription]', err);
     return reply({ error: err instanceof Error ? err.message : 'Erreur inattendue' }, 500);

@@ -533,7 +533,7 @@ export const Resellers: React.FC<ResellersProps> = ({ accountType = 'company' })
       </div>
 
       {!isSubscribers && <PendingWalletDebitsButton />}
-      {isSubscribers && !loading && <SubscriptionStats subscribers={scopedResellers} promoData={promoData} />}
+      {isSubscribers && !loading && <SubscriptionStats subscribers={scopedResellers} promoData={promoData} onChanged={refreshResellers} />}
 
       {/* Filtres */}
       <div className="flex flex-col md:flex-row gap-4 mb-6">

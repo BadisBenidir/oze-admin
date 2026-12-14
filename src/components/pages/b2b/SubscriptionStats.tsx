@@ -5,6 +5,7 @@ import type { Reseller } from '../../../hooks/useResellers';
 import { supabase } from '../../../lib/supabase';
 import { invokeEdgeFunction } from '../../../utils/invokeEdgeFunction';
 import { useCommunityPayers } from '../../../hooks/useCommunityPayers';
+import { RevokeSubscriptionControl } from './RevokeSubscriptionControl';
 import { expectedMonthlyAmount, planPriceValue, type SubscriptionPromoData } from '../../../hooks/useSubscriptionPromos';
 
 /**
@@ -87,9 +88,38 @@ const RetryPaymentButton: React.FC<{ resellerId: string; name: string }> = ({ re
   );
 };
 
-export const SubscriptionStats: React.FC<{ subscribers: Reseller[]; promoData: SubscriptionPromoData | null }> = ({
+/**
+ * « Résilier » à côté de « Retenter le paiement » : résiliation immédiate
+ * (admin-cancel-subscription) sur le premier membre du compte abonné.
+ */
+const PastDueCancelButton: React.FC<{ resellerId: string; name: string; onChanged?: () => void }> = ({ resellerId, name, onChanged }) => {
+  const [contact, setContact] = useState<{ id: string; access_revoked_at: string | null } | null>(null);
+  useEffect(() => {
+    supabase
+      .from('reseller_contacts')
+      .select('id, access_revoked_at')
+      .eq('reseller_id', resellerId)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => setContact(data));
+  }, [resellerId]);
+  if (!contact) return null;
+  return (
+    <RevokeSubscriptionControl
+      contactId={contact.id}
+      name={name}
+      revokedAt={contact.access_revoked_at}
+      onChanged={() => (onChanged ? onChanged() : window.location.reload())}
+      label="Résilier"
+    />
+  );
+};
+
+export const SubscriptionStats: React.FC<{ subscribers: Reseller[]; promoData: SubscriptionPromoData | null; onChanged?: () => void }> = ({
   subscribers,
   promoData,
+  onChanged,
 }) => {
   const paying = subscribers.filter((r) => r.status === 'active' && ONGOING.has(r.subscription_status || ''));
   const catalogueMrr = paying.filter((r) => r.subscription_plan === 'drops' || r.subscription_plan === 'revendeur').reduce(
@@ -225,6 +255,7 @@ export const SubscriptionStats: React.FC<{ subscribers: Reseller[]; promoData: S
                     </span>
                     <span className={`flex items-center gap-2 text-xs font-medium ${r.subscription_status === 'past_due' ? 'text-red-700' : 'text-amber-700'}`}>
                       {r.subscription_status === 'past_due' && <RetryPaymentButton resellerId={r.id} name={r.company_name} />}
+                      {r.subscription_status === 'past_due' && <PastDueCancelButton resellerId={r.id} name={r.company_name} onChanged={onChanged} />}
                       {r.subscription_status === 'past_due'
                         ? 'Paiement en échec'
                         : r.subscription_cancel_at_period_end
