@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, AlertCircle, Plus, Package, CheckCircle2, Pencil, Trash2, Eye, EyeOff, Link2, Undo2, Send, FileText, Truck, Crop } from 'lucide-react';
+import { X, AlertCircle, Plus, Package, CheckCircle2, Pencil, Trash2, Eye, EyeOff, Link2, Undo2, Send, FileText, Truck, Crop, Shuffle } from 'lucide-react';
 import { Badge } from '../../ui/Badge';
 import { Toast } from '../../ui/Toast';
 import { SourcingMission, SourcingMissionInput } from '../../../hooks/useSourcingMissions';
@@ -52,7 +52,7 @@ const itemStatusBadge = (status: SourcingItem['status']) => {
  * voir SourcingMissionsTab.tsx et 0091_b2b_sourcing_mission_budget_split.sql. */
 export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProps> = ({ mission, onClose, onStatusChange, onUpdateMission, onPublishChange, onShowUnitPricesChange, onCancelValidation, onDelete, onItemsChanged }) => {
   const { show: showFigure } = useHideFigures();
-  const { items, loading, error, refresh: refreshItems, addItem, addItems, setItemStatus, removeItem, linkProduct, setCustomPrice } = useSourcingItems(mission?.id || null);
+  const { items, loading, error, refresh: refreshItems, addItem, addItems, setItemStatus, removeItem, linkProduct, setCustomPrice, shuffleItems } = useSourcingItems(mission?.id || null);
   // Lignes de la commande de la mission (validation du membre ou génération
   // à la clôture) : étape de réception / livraison et case « dans le
   // carton » (0202) de chaque pièce, demande de livraison (0205).
@@ -144,6 +144,7 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [successToast, setSuccessToast] = useState('');
   const [cropProgress, setCropProgress] = useState<string | null>(null);
+  const [shuffling, setShuffling] = useState(false);
   const { emitQontoInvoice, downloadingOrderId } = useInvoices();
   const { badges: invoiceBadges, refresh: refreshInvoiceBadges } = useOrderInvoiceBadges(mission?.order_id ? [mission.order_id] : []);
   // Factures d'avance (0220) : plusieurs par mission, jusqu'au budget total.
@@ -945,6 +946,24 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                 >
                   <Crop className="h-3.5 w-3.5" />
                   {cropProgress !== null ? `Recadrage ${cropProgress}...` : 'Recadrer photos'}
+                </button>
+              )}
+              {items.length > 1 && !shipMode && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setShuffling(true);
+                    const res = await shuffleItems();
+                    setShuffling(false);
+                    if (res.success) setSuccessToast('Ordre des pièces mélangé (visible aussi côté revendeur).');
+                    else alert(`Impossible de mélanger : ${res.error}`);
+                  }}
+                  disabled={shuffling}
+                  title="Mélanger aléatoirement l'ordre des pièces (admin et portail revendeur)"
+                  className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 text-gray-800 rounded-lg hover:bg-gray-50 transition-colors text-xs font-medium disabled:opacity-50"
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                  {shuffling ? 'Mélange...' : 'Mélanger'}
                 </button>
               )}
               {mission.status === 'active' && !shipMode && (
