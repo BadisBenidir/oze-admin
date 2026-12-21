@@ -51,6 +51,8 @@ interface UseSourcingItemsResult {
   linkProduct: (itemId: string, productId: string) => Promise<{ success: boolean; error?: string }>;
   /** Écrase (ou retire, si null) le prix revendeur calculé pour cette pièce (voir 0152). */
   setCustomPrice: (itemId: string, price: number | null) => Promise<{ success: boolean; error?: string }>;
+  /** Mélange aléatoirement l'ordre des pièces (admin + portail revendeur, voir 0324). */
+  shuffleItems: () => Promise<{ success: boolean; error?: string }>;
 }
 
 /** Pièces sourcées pour UNE mission (voir 0089_b2b_sourcing_missions.sql). */
@@ -72,6 +74,8 @@ export const useSourcingItems = (missionId: string | null): UseSourcingItemsResu
         .from('b2b_sourcing_items')
         .select('*, product:products(id, name, images, main_image_index, received_at)')
         .eq('mission_id', missionId)
+        // Ordre du dernier « Mélanger » (0324) ; pièces ajoutées depuis (NULL) en tête.
+        .order('sort_position', { ascending: true, nullsFirst: true })
         .order('created_at', { ascending: false });
 
       if (fetchError) throw new Error(fetchError.message);
@@ -151,5 +155,13 @@ export const useSourcingItems = (missionId: string | null): UseSourcingItemsResu
     fetchItems();
   }, [fetchItems]);
 
-  return { items, loading, error, refresh: fetchItems, addItem, addItems, setItemStatus, removeItem, linkProduct, setCustomPrice };
+  const shuffleItems = useCallback(async () => {
+    if (!missionId) return { success: false, error: 'Mission introuvable' };
+    const { error: rpcError } = await supabase.rpc('admin_shuffle_sourcing_items', { p_mission_id: missionId });
+    if (rpcError) return { success: false, error: rpcError.message };
+    await fetchItems();
+    return { success: true };
+  }, [missionId, fetchItems]);
+
+  return { items, loading, error, refresh: fetchItems, addItem, addItems, setItemStatus, removeItem, linkProduct, setCustomPrice, shuffleItems };
 };
