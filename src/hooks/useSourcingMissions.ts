@@ -189,12 +189,12 @@ export const useSourcingMissions = (resellerId?: string | null, isAdmin: boolean
       // Pièces de chaque mission : marge réelle calculée comme dans la fiche
       // (SourcingMissionDetailModal) — prix imposé (custom_reseller_price)
       // sinon floor(coût × (1 + marge par défaut de la mission)).
-      type ItemRow = { mission_id: string; cost_price: number | null; custom_reseller_price: number | null; status: string };
+      type ItemRow = { mission_id: string; cost_price: number | null; custom_reseller_price: number | null; locked_unit_price: number | null; status: string };
       const itemsByMission = new Map<string, ItemRow[]>();
       if (missionIds.length > 0) {
         const { data: itemsData, error: itemsError } = await supabase
           .from('b2b_sourcing_items')
-          .select('mission_id, cost_price, custom_reseller_price, status')
+          .select('mission_id, cost_price, custom_reseller_price, locked_unit_price, status')
           .in('mission_id', missionIds)
           .neq('status', 'cancelled');
         if (itemsError) throw new Error(itemsError.message);
@@ -214,6 +214,8 @@ export const useSourcingMissions = (resellerId?: string | null, isAdmin: boolean
           cost += Number(item.cost_price) || 0;
           const price = item.custom_reseller_price != null
             ? Number(item.custom_reseller_price)
+            : item.locked_unit_price != null
+            ? Number(item.locked_unit_price)
             : item.cost_price != null && defaultMarginPercent != null
               ? Math.floor(Number(item.cost_price) * (1 + defaultMarginPercent / 100))
               : null;

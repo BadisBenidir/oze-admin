@@ -345,7 +345,10 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
   // Prix effectif d'une pièce : celui imposé manuellement (0152) sinon le
   // calcul automatique — c'est CE prix qui alimente le total facturé et la
   // marge affichés en haut, pas l'avance figée à la création de la mission.
-  const effectivePrice = (item: SourcingItem): number | null => item.custom_reseller_price ?? computeUnitPrice(item.cost_price);
+  // Prix automatique : celui figé à l'ajout de la pièce (0322), sinon le calcul
+  // au barème actuel (pièce antérieure à la migration).
+  const autoPrice = (item: SourcingItem): number | null => item.locked_unit_price ?? computeUnitPrice(item.cost_price);
+  const effectivePrice = (item: SourcingItem): number | null => item.custom_reseller_price ?? autoPrice(item);
   const pricedItems = activeItems.filter((item) => effectivePrice(item) != null);
   const totalBilled = pricedItems.reduce((sum, item) => sum + (effectivePrice(item) as number), 0);
   // Tant qu'aucune pièce n'a de prix connu (mission toute neuve), retombe
@@ -386,7 +389,7 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
     // Repasser au calcul automatique (vide le champ) quand la valeur saisie
     // égale exactement le prix calculé — évite de figer inutilement un prix
     // qui aurait de toute façon été le même.
-    const computed = computeUnitPrice(item.cost_price);
+    const computed = autoPrice(item);
     const nextValue = parsed !== null && parsed === computed ? null : parsed;
     if (nextValue === (item.custom_reseller_price ?? null)) return;
     setSavingPriceId(item.id);
@@ -1080,7 +1083,7 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                                 }`}
                                 title={
                                   defaultMarginPercent != null
-                                    ? `Coût d'achat + ${defaultMarginPercent.toFixed(0)}% de marge, arrondi à l'euro inférieur${
+                                    ? `${item.locked_unit_price != null ? 'Prix figé à l\'ajout de la pièce (coût d\'achat + marge de la mission à ce moment-là)' : `Coût d'achat + ${defaultMarginPercent.toFixed(0)}% de marge`}, arrondi à l'euro inférieur${
                                         item.custom_reseller_price != null ? ' — prix modifié manuellement' : ''
                                       }`
                                     : undefined
