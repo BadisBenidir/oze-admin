@@ -109,6 +109,8 @@ export const useResellerSourcing = (isAuthenticated: boolean = false) => {
         .from('reseller_sourcing_items')
         .select(itemColumns)
         .in('mission_id', missionIds)
+        // Ordre choisi par l'admin (« Mélanger », 0324), sinon plus récentes d'abord.
+        .order('sort_position', { ascending: true, nullsFirst: true })
         .order('created_at', { ascending: false });
 
       // Même repli que pour les missions : la migration 0097 (colonnes
