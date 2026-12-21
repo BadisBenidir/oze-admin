@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import type { Brand } from '../../hooks/useBrands';
 import { generateProductListPdf } from '../../utils/generateProductListPdf';
 import { fetchSourcingFulfillmentOrderIds } from '../../utils/sourcingFulfillment';
+import { sourcingMarginPercent } from '../../utils/sourcingPricing';
 
 /**
  * Export de la liste des articles (Excel, CSV ou PDF) depuis « Liste des Produits » :
@@ -155,7 +156,7 @@ const loadSoldPrices = async (rows: ExportRow[]): Promise<Map<string, SoldPrice>
     }[]) {
       if (it.mission.status === 'cancelled') continue;
       const advance = Number(it.mission.advance_amount);
-      const margin = advance > 0 ? ((advance - Number(it.mission.allocated_cost_budget)) / advance) * 100 : null;
+      const margin: number | null = sourcingMarginPercent(advance, Number(it.mission.allocated_cost_budget));
       const price = it.custom_reseller_price != null
         ? Number(it.custom_reseller_price)
         : it.cost_price != null && margin != null

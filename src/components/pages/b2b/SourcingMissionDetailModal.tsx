@@ -13,6 +13,7 @@ import { FULFILLMENT_LABELS, ProductFulfillmentStatus } from '../../../hooks/use
 import { supabase } from '../../../lib/supabase';
 import { invokeEdgeFunction } from '../../../utils/invokeEdgeFunction';
 import { useHideFigures } from '../../../hooks/useHideFigures';
+import { sourcingMarginPercent } from '../../../utils/sourcingPricing';
 
 interface SourcingMissionDetailModalProps {
   mission: SourcingMission | null;
@@ -338,7 +339,7 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
   // automatique par pièce (computeUnitPrice) — exactement la formule déjà
   // exposée au revendeur (0151/0152), jamais un second taux saisi
   // séparément.
-  const defaultMarginPercent = mission.advance_amount > 0 ? ((mission.advance_amount - mission.allocated_cost_budget) / mission.advance_amount) * 100 : null;
+  const defaultMarginPercent: number | null = sourcingMarginPercent(mission.advance_amount, mission.allocated_cost_budget);
   const computeUnitPrice = (costPrice: number | null): number | null =>
     costPrice != null && defaultMarginPercent != null ? Math.floor(costPrice * (1 + defaultMarginPercent / 100)) : null;
   // Prix effectif d'une pièce : celui imposé manuellement (0152) sinon le

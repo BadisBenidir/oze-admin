@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { emitAdvanceInvoice } from './useInvoices';
+import { sourcingMarginPercent } from '../utils/sourcingPricing';
 
 export interface SourcingMissionRequester {
   first_name: string | null;
@@ -205,7 +206,7 @@ export const useSourcingMissions = (resellerId?: string | null, isAdmin: boolean
       }
       const pricing = (row: Row) => {
         const advance = Number(row.advance_amount);
-        const defaultMarginPercent = advance > 0 ? ((advance - Number(row.allocated_cost_budget)) / advance) * 100 : null;
+        const defaultMarginPercent: number | null = sourcingMarginPercent(advance, Number(row.allocated_cost_budget));
         let billed = 0;
         let cost = 0;
         let priced = 0;
