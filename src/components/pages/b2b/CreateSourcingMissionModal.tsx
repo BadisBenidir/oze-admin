@@ -172,6 +172,8 @@ export const CreateSourcingMissionModal: React.FC<CreateSourcingMissionModalProp
 
   const parsedAdvance = Number(advanceAmount);
   const parsedCostBudget = Number(allocatedCostBudget);
+  // Avance à 0 possible (0321) : mission ouverte pour déposer des pièces, budget ajouté ensuite par allonge.
+  const noAdvance = advanceAmount.trim() !== '' && parsedAdvance === 0;
   const hasValidAmounts = Number.isFinite(parsedAdvance) && parsedAdvance > 0 && Number.isFinite(parsedCostBudget) && parsedCostBudget >= 0;
   const estimatedMargin = hasValidAmounts ? parsedAdvance - parsedCostBudget : null;
   const estimatedMarginPercent = estimatedMargin !== null && parsedAdvance > 0 ? (estimatedMargin / parsedAdvance) * 100 : null;
@@ -194,8 +196,8 @@ export const CreateSourcingMissionModal: React.FC<CreateSourcingMissionModalProp
       setError('Le demandeur (sous-compte) est requis');
       return;
     }
-    if (!Number.isFinite(parsedAdvance) || parsedAdvance <= 0) {
-      setError("L'avance versée doit être supérieure à 0");
+    if (advanceAmount.trim() === '' || !Number.isFinite(parsedAdvance) || parsedAdvance < 0) {
+      setError("Le montant de l'avance est invalide (0 si pas encore d'avance)");
       return;
     }
     if (!Number.isFinite(parsedCostBudget) || parsedCostBudget < 0) {
@@ -204,7 +206,7 @@ export const CreateSourcingMissionModal: React.FC<CreateSourcingMissionModalProp
     }
 
     const parsedFirstInvoice = firstInvoiceAmount.trim() ? Number(firstInvoiceAmount.replace(',', '.')) : undefined;
-    if (!editingMission && emitAdvanceInvoice && parsedFirstInvoice !== undefined) {
+    if (!editingMission && emitAdvanceInvoice && parsedAdvance > 0 && parsedFirstInvoice !== undefined) {
       if (!parsedFirstInvoice || parsedFirstInvoice <= 0) {
         setError('Le montant de la première facture est invalide');
         return;
@@ -226,8 +228,8 @@ export const CreateSourcingMissionModal: React.FC<CreateSourcingMissionModalProp
       payment_method: paymentMethod.trim() || undefined,
       paid_at: paidAt ? new Date(paidAt).toISOString() : undefined,
       notes: notes.trim() || undefined,
-      emit_advance_invoice: !editingMission && emitAdvanceInvoice,
-      advance_invoice_amount: !editingMission && emitAdvanceInvoice && parsedFirstInvoice !== undefined ? Math.round(parsedFirstInvoice * 100) / 100 : undefined,
+      emit_advance_invoice: !editingMission && emitAdvanceInvoice && parsedAdvance > 0,
+      advance_invoice_amount: !editingMission && emitAdvanceInvoice && parsedAdvance > 0 && parsedFirstInvoice !== undefined ? Math.round(parsedFirstInvoice * 100) / 100 : undefined,
     });
     setSubmitting(false);
 
@@ -363,12 +365,12 @@ export const CreateSourcingMissionModal: React.FC<CreateSourcingMissionModalProp
                   <input
                     id="mission-advance"
                     type="number"
-                    min="0.01"
+                    min="0"
                     step="0.01"
                     value={advanceAmount}
                     onChange={(e) => setAdvanceAmount(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent pr-8 text-sm"
-                    placeholder="Ex : 5000"
+                    placeholder="Ex : 5000 (ou 0)"
                     required
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">€</span>
@@ -394,6 +396,7 @@ export const CreateSourcingMissionModal: React.FC<CreateSourcingMissionModalProp
             </div>
             <p className="text-xs text-gray-400 -mt-2">
               L'avance alimente le CA B2B dès qu'une date de paiement est renseignée. Le budget d'achat est l'enveloppe consommée par les pièces sourcées — jamais l'avance elle-même.
+              {' '}Avance à 0 : la mission est ouverte sans budget pour y déposer des pièces, tu ajoutes ensuite le budget avec « Allonge de budget ».
             </p>
 
             {estimatedMargin !== null && (
@@ -444,7 +447,7 @@ export const CreateSourcingMissionModal: React.FC<CreateSourcingMissionModalProp
               />
             </div>
 
-            {!editingMission && (
+            {!editingMission && !noAdvance && (
               <label className="flex items-start gap-2 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
                 <input
                   type="checkbox"

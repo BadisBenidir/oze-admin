@@ -183,18 +183,30 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
   const [showExtensionForm, setShowExtensionForm] = useState(false);
   const [extensionInput, setExtensionInput] = useState('');
   const [extending, setExtending] = useState(false);
+  // Mission ouverte sans avance (0321) : enveloppe d'achat de l'allonge saisie à la main.
+  const [extensionCostInput, setExtensionCostInput] = useState('');
   const handleExtendBudget = async () => {
     if (!mission) return;
     const value = Math.round(Number(extensionInput.replace(',', '.')) * 100) / 100;
     if (!value || value <= 0) return alert("Indique le montant de l'allonge");
-    const costAdded = mission.advance_amount > 0 ? (value * mission.allocated_cost_budget) / mission.advance_amount : 0;
-    if (!confirm(`Allonger le budget de ${value.toFixed(2)} € ? Budget ${mission.advance_amount.toFixed(2)} € → ${(mission.advance_amount + value).toFixed(2)} €, enveloppe d'achat +${costAdded.toFixed(2)} € (même % de marge). Tu pourras ensuite émettre la facture d'avance de l'allonge.`)) return;
+    const noAdvance = mission.advance_amount <= 0;
+    const manualCost = Math.round(Number(extensionCostInput.replace(',', '.')) * 100) / 100;
+    if (noAdvance && (extensionCostInput.trim() === '' || !Number.isFinite(manualCost) || manualCost < 0 || manualCost > value)) {
+      return alert("Indique l'enveloppe d'achat de l'allonge (entre 0 et le montant de l'allonge)");
+    }
+    const costAdded = noAdvance ? manualCost : (value * mission.allocated_cost_budget) / mission.advance_amount;
+    if (!confirm(`Allonger le budget de ${value.toFixed(2)} € ? Budget ${mission.advance_amount.toFixed(2)} € → ${(mission.advance_amount + value).toFixed(2)} €, enveloppe d'achat +${costAdded.toFixed(2)} €${noAdvance ? '' : ' (même % de marge)'}. Tu pourras ensuite émettre la facture d'avance de l'allonge.`)) return;
     setExtending(true);
-    const { error } = await supabase.rpc('extend_sourcing_mission_budget', { p_mission_id: mission.id, p_amount: value });
+    const { error } = await supabase.rpc('extend_sourcing_mission_budget', {
+      p_mission_id: mission.id,
+      p_amount: value,
+      ...(noAdvance ? { p_cost_added: manualCost } : {}),
+    });
     setExtending(false);
     if (error) return alert(error.message);
     setShowExtensionForm(false);
     setExtensionInput('');
+    setExtensionCostInput('');
     onItemsChanged();
     // Prépare la facture d'avance de l'allonge (émise seulement au clic sur
     // « Émettre et envoyer »).
@@ -738,6 +750,21 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                             />
                             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400">€</span>
                           </span>
+                          {mission.advance_amount <= 0 && (
+                            <>
+                              <span className="text-sm text-gray-700">dont enveloppe d'achat</span>
+                              <span className="relative">
+                                <input
+                                  value={extensionCostInput}
+                                  onChange={(e) => setExtensionCostInput(e.target.value)}
+                                  inputMode="decimal"
+                                  placeholder="0.00"
+                                  className="w-32 rounded-lg border border-gray-200 py-1.5 pl-3 pr-7 text-right text-sm tabular-nums focus:border-gray-400 focus:outline-none"
+                                />
+                                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-gray-400">€</span>
+                              </span>
+                            </>
+                          )}
                           <span className="ml-auto flex gap-2">
                             <button type="button" onClick={() => setShowExtensionForm(false)} className="rounded-lg px-3 py-1.5 text-xs text-gray-600 hover:bg-gray-100">
                               Annuler
@@ -754,7 +781,17 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                         </div>
                         {(() => {
                           const value = Number(extensionInput.replace(',', '.'));
-                          if (!value || value <= 0 || mission.advance_amount <= 0) return null;
+                          if (!value || value <= 0) return null;
+                          if (mission.advance_amount <= 0) {
+                            const cost = Number(extensionCostInput.replace(',', '.'));
+                            return (
+                              <p className="mt-2 text-xs text-gray-500">
+                                Mission ouverte sans avance : budget 0,00 € → <strong className="text-gray-900">{value.toFixed(2)} €</strong>.
+                                {' '}L'enveloppe d'achat fixe la marge ({extensionCostInput.trim() !== '' && cost >= 0 && cost <= value ? <strong className="text-gray-900">{showFigure((((value - cost) / value) * 100).toFixed(1))} %</strong> : '…'}), gardée pour les allonges suivantes.
+                                {' '}Tu émettras ensuite la facture d'avance de {value.toFixed(2)} €.
+                              </p>
+                            );
+                          }
                           const costAdded = (value * mission.allocated_cost_budget) / mission.advance_amount;
                           const pct = ((mission.advance_amount - mission.allocated_cost_budget) / mission.advance_amount) * 100;
                           return (
