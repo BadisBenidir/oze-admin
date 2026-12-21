@@ -1044,6 +1044,16 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                                     <p className="text-sm font-medium text-gray-900 break-words line-clamp-2">{item.title}</p>
                                   )}
                                   {item.brand && <p className="text-xs text-gray-500 truncate">{item.brand}</p>}
+                                  {item.created_at && (() => {
+                                    const added = new Date(item.created_at);
+                                    const days = Math.floor((Date.now() - added.getTime()) / 86400000);
+                                    return (
+                                      <p className="text-[11px] text-gray-400" title="Date d'ajout de la pièce dans le sourcing">
+                                        Ajoutée le {added.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })} à {added.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                                        {' · '}{days <= 0 ? "aujourd'hui" : days === 1 ? 'hier' : `il y a ${days} j`}
+                                      </p>
+                                    );
+                                  })()}
                                   {shipMode && blockReason && <p className="text-[11px] text-gray-500">{blockReason}</p>}
                                   {!item.product_id && (
                                     <button
