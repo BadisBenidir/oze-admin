@@ -267,7 +267,7 @@ export const AddSourcingItemModal: React.FC<AddSourcingItemModalProps> = ({ isOp
     <div className="fixed inset-0 z-[60] overflow-y-auto">
       <div className="fixed inset-0 bg-black bg-opacity-25" onClick={handleClose} />
       <div className="flex min-h-full items-center justify-center p-4">
-        <div className="relative bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="relative bg-white rounded-xl shadow-xl w-full max-w-3xl max-h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between p-5 border-b border-gray-100 flex-shrink-0">
             <h3 className="text-base font-semibold text-gray-900">Ajouter une pièce sourcée</h3>
             <button onClick={handleClose} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg transition-colors">
@@ -329,11 +329,11 @@ export const AddSourcingItemModal: React.FC<AddSourcingItemModalProps> = ({ isOp
                     </div>
                   )}
 
-                  <div className="border border-gray-200 rounded-lg max-h-64 overflow-y-auto divide-y divide-gray-100">
+                  <div className="border border-gray-200 rounded-lg max-h-[60vh] overflow-y-auto divide-y divide-gray-100">
                     {loadingProducts ? (
                       [...Array(3)].map((_, i) => (
                         <div key={i} className="p-3">
-                          <div className="h-10 bg-gray-100 rounded-lg animate-pulse" />
+                          <div className="h-24 bg-gray-100 rounded-lg animate-pulse" />
                         </div>
                       ))
                     ) : filteredProducts.length === 0 ? (
@@ -348,7 +348,7 @@ export const AddSourcingItemModal: React.FC<AddSourcingItemModalProps> = ({ isOp
                         return (
                           <label
                             key={product.id}
-                            className={`flex items-center gap-3 p-3 transition-colors ${
+                            className={`flex items-center gap-4 p-3 transition-colors ${
                               alreadyAdded
                                 ? 'opacity-50 cursor-not-allowed'
                                 : refusedAt && !isSelected
@@ -363,18 +363,18 @@ export const AddSourcingItemModal: React.FC<AddSourcingItemModalProps> = ({ isOp
                               checked={isSelected}
                               disabled={alreadyAdded}
                               onChange={() => toggleProduct(product.id)}
-                              className="h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-900 flex-shrink-0 disabled:cursor-not-allowed"
+                              className="h-5 w-5 rounded border-gray-300 text-gray-900 focus:ring-gray-900 flex-shrink-0 disabled:cursor-not-allowed"
                             />
-                            <div className="h-9 w-9 bg-gray-100 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+                            <div className="h-24 w-24 bg-gray-50 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden border border-gray-100">
                               {product.images?.length > 0 ? (
-                                <img src={product.images[product.main_image_index] || product.images[0]} alt={product.name} className="h-full w-full object-cover" />
+                                <img src={product.images[product.main_image_index] || product.images[0]} alt={product.name} className="h-full w-full object-contain" loading="lazy" />
                               ) : (
-                                <Package className="h-4 w-4 text-gray-400" />
+                                <Package className="h-6 w-6 text-gray-400" />
                               )}
                             </div>
                             <div className="min-w-0 flex-1">
-                              <p className="text-sm font-medium text-gray-900 truncate">{product.name}</p>
-                              <p className="text-xs text-gray-500">
+                              <p className="text-base font-semibold text-gray-900 line-clamp-2">{product.name}</p>
+                              <p className="mt-0.5 text-sm text-gray-600">
                                 {product.brand?.name || 'Sans marque'}
                                 {product.purchase_price != null && <> · Achat {showFigure(product.purchase_price.toFixed(0))} €</>}
                               </p>
