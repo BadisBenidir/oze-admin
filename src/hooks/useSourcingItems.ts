@@ -15,6 +15,8 @@ export interface SourcingItem {
    * sur le calcul automatique floor(cost_price * (1 + marge%)) dès qu'il
    * est renseigné. */
   custom_reseller_price: number | null;
+  /** Prix revendeur figé à l'ajout de la pièce (voir 0322) — une allonge/nouvelle avance ne le recalcule pas. */
+  locked_unit_price: number | null;
   status: 'sourced' | 'validated' | 'shipped' | 'cancelled';
   photos: string[];
   created_at: string;

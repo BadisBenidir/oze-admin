@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase';
 import type { Brand } from '../../hooks/useBrands';
 import { generateProductListPdf } from '../../utils/generateProductListPdf';
 import { fetchSourcingFulfillmentOrderIds } from '../../utils/sourcingFulfillment';
+import { sourcingMarginPercent } from '../../utils/sourcingPricing';
 
 /**
  * Export de la liste des articles (Excel, CSV ou PDF) depuis « Liste des Produits » :
@@ -143,7 +144,7 @@ const loadSoldPrices = async (rows: ExportRow[]): Promise<Map<string, SoldPrice>
 
     const { data: sourced, error: sourcedError } = await supabase
       .from('b2b_sourcing_items')
-      .select('product_id, cost_price, custom_reseller_price, mission:b2b_sourcing_missions!inner(status, advance_amount, allocated_cost_budget)')
+      .select('product_id, cost_price, custom_reseller_price, locked_unit_price, mission:b2b_sourcing_missions!inner(status, advance_amount, allocated_cost_budget)')
       .in('product_id', ids.slice(i, i + 200))
       .neq('status', 'cancelled');
     if (sourcedError) throw new Error(sourcedError.message);
@@ -151,13 +152,16 @@ const loadSoldPrices = async (rows: ExportRow[]): Promise<Map<string, SoldPrice>
       product_id: string;
       cost_price: number | null;
       custom_reseller_price: number | null;
+      locked_unit_price: number | null;
       mission: { status: string; advance_amount: number; allocated_cost_budget: number };
     }[]) {
       if (it.mission.status === 'cancelled') continue;
       const advance = Number(it.mission.advance_amount);
-      const margin = advance > 0 ? ((advance - Number(it.mission.allocated_cost_budget)) / advance) * 100 : null;
+      const margin: number | null = sourcingMarginPercent(advance, Number(it.mission.allocated_cost_budget));
       const price = it.custom_reseller_price != null
         ? Number(it.custom_reseller_price)
+        : it.locked_unit_price != null
+        ? Number(it.locked_unit_price)
         : it.cost_price != null && margin != null
           ? Math.floor(Number(it.cost_price) * (1 + margin / 100))
           : null;
