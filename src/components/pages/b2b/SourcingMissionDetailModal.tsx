@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, AlertCircle, Plus, Package, CheckCircle2, Pencil, Trash2, Eye, EyeOff, Link2, Undo2, Send, FileText, Truck } from 'lucide-react';
+import { X, AlertCircle, Plus, Package, CheckCircle2, Pencil, Trash2, Eye, EyeOff, Link2, Undo2, Send, FileText, Truck, Crop } from 'lucide-react';
 import { Badge } from '../../ui/Badge';
 import { Toast } from '../../ui/Toast';
 import { SourcingMission, SourcingMissionInput } from '../../../hooks/useSourcingMissions';
@@ -14,6 +14,7 @@ import { supabase } from '../../../lib/supabase';
 import { invokeEdgeFunction } from '../../../utils/invokeEdgeFunction';
 import { useHideFigures } from '../../../hooks/useHideFigures';
 import { sourcingMarginPercent } from '../../../utils/sourcingPricing';
+import { cropSourcingItemsPhotos, isAlreadyCropped } from '../../../utils/cropAucnetPhoto';
 
 interface SourcingMissionDetailModalProps {
   mission: SourcingMission | null;
@@ -142,6 +143,7 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
   const [deleteError, setDeleteError] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [successToast, setSuccessToast] = useState('');
+  const [cropProgress, setCropProgress] = useState<string | null>(null);
   const { emitQontoInvoice, downloadingOrderId } = useInvoices();
   const { badges: invoiceBadges, refresh: refreshInvoiceBadges } = useOrderInvoiceBadges(mission?.order_id ? [mission.order_id] : []);
   // Factures d'avance (0220) : plusieurs par mission, jusqu'au budget total.
@@ -916,6 +918,35 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                 )}
               </div>
               <div className="flex items-center gap-2">
+              {!shipMode && activeItems.some((i) => (i.photos || []).some((u) => !isAlreadyCropped(u))) && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const targets = activeItems
+                      .map((i) => ({ id: i.id, photos: i.photos || [] }))
+                      .filter((i) => i.photos.some((u) => !isAlreadyCropped(u)));
+                    const count = targets.reduce((n, i) => n + i.photos.filter((u) => !isAlreadyCropped(u)).length, 0);
+                    if (!confirm(`Recadrer ${count} photo${count > 1 ? 's' : ''} (${targets.length} pièce${targets.length > 1 ? 's' : ''}) pour retirer les inscriptions Aucnet ? Bandes retirées en haut et en bas. Les photos déjà recadrées sont ignorées ; la fiche produit n'est pas modifiée.`)) return;
+                    setCropProgress(`0/${count}`);
+                    try {
+                      const res = await cropSourcingItemsPhotos(targets, (d, tot) => setCropProgress(`${d}/${tot}`));
+                      await refreshItems();
+                      setSuccessToast(`${res.cropped} photo${res.cropped > 1 ? 's' : ''} recadrée${res.cropped > 1 ? 's' : ''}${res.failed ? ` — ${res.failed} en échec (voir console)` : ''}.`);
+                    } catch (err) {
+                      alert(`Recadrage interrompu : ${err instanceof Error ? err.message : err}`);
+                      await refreshItems();
+                    } finally {
+                      setCropProgress(null);
+                    }
+                  }}
+                  disabled={cropProgress !== null}
+                  title="Recadrer les photos des pièces pour retirer les inscriptions Aucnet (logo en haut, « Brand Auction » en bas)"
+                  className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 text-gray-800 rounded-lg hover:bg-gray-50 transition-colors text-xs font-medium disabled:opacity-50"
+                >
+                  <Crop className="h-3.5 w-3.5" />
+                  {cropProgress !== null ? `Recadrage ${cropProgress}...` : 'Recadrer photos'}
+                </button>
+              )}
               {mission.status === 'active' && !shipMode && (
                 <button
                   onClick={() => {
