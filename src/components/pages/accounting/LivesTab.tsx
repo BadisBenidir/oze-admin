@@ -15,6 +15,8 @@ interface SessionRow {
   revenue: number;
   cogs: number;
   margin: number;
+  /** Ventes sans coût d'achat (vente Whatnot pas encore associée à un sac) : marge incomplète. */
+  missingCost: number;
 }
 
 interface LivesTabProps {
@@ -41,8 +43,9 @@ export const LivesTab: React.FC<LivesTabProps> = ({ data, period }) => {
       })
       .forEach((p) => {
         const day = p.sold_at.slice(0, 10);
-        const row = map.get(day) || { date: day, count: 0, revenue: 0, cogs: 0, margin: 0 };
+        const row = map.get(day) || { date: day, count: 0, revenue: 0, cogs: 0, margin: 0, missingCost: 0 };
         row.count += 1;
+        if (p.purchase_price === null || p.purchase_price === undefined) row.missingCost += 1;
         row.revenue += p.sale_price;
         row.cogs += p.purchase_price || 0;
         row.margin += p.sale_price - (p.purchase_price || 0);
@@ -107,7 +110,9 @@ export const LivesTab: React.FC<LivesTabProps> = ({ data, period }) => {
                       <td className="py-2.5 px-4 text-right text-sm text-gray-600 tabular-nums">{s.count}</td>
                       <td className="py-2.5 px-4 text-right text-sm font-medium text-gray-900 tabular-nums">{EUR(s.revenue)}</td>
                       <td className="py-2.5 px-4 text-right text-sm text-gray-600 tabular-nums">{EUR(s.cogs)}</td>
-                      <td className={`py-2.5 px-4 text-right text-sm font-medium tabular-nums ${s.margin >= 0 ? 'text-green-600' : 'text-red-600'}`}>{EUR(s.margin)}</td>
+                      <td className={`py-2.5 px-4 text-right text-sm font-medium tabular-nums ${s.missingCost > 0 ? 'text-gray-400' : s.margin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                        {s.missingCost > 0 ? <span title="Ventes Whatnot à associer à un sac (Produits › Live enchères)">Incomplète ({s.missingCost} sans coût)</span> : EUR(s.margin)}
+                      </td>
                       <td className="py-2.5 px-4 text-right text-sm text-gray-600 tabular-nums">{EUR(s.count > 0 ? s.revenue / s.count : 0)}</td>
                     </tr>
                   ))

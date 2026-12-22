@@ -189,6 +189,8 @@ export const fetchAccountingRawData = async (): Promise<AccountingRawData> => {
     // la fonction n'existe pas encore (avant la migration), l'ancienne
     // lecture ci-dessus reste utilisée.
     const whatnotRes = await supabase.rpc('accounting_live_sales', { p_since: windowStart });
+    // Toute autre erreur est remontée : jamais de chiffres partiels.
+    if (whatnotRes.error && !['PGRST202', '42883'].includes(whatnotRes.error.code)) throw new Error(whatnotRes.error.message);
     if (!whatnotRes.error) {
       type WhatnotRow = { id: string; name: string; sale_price: number; purchase_price: number | null; brand_name: string | null; sold_at: string };
       liveSales = ((whatnotRes.data || []) as WhatnotRow[]).map((r) => ({
