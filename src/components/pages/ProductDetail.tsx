@@ -552,7 +552,7 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, onBack,
                         updatingStatus ? 'opacity-50 cursor-not-allowed' : ''
                       }`}
                     >
-                      {!['draft', 'draft-b2b', 'for-sale-online', 'for-sale-other-platform', 'for-sale-b2b', 'instant-b2b', 'archived-instant-b2b', 'cadeau', 'sold-online', 'sold-b2b', 'sold-other-platform', 'sold-display'].includes(product.status) && (
+                      {!['draft', 'draft-b2b', 'for-sale-online', 'for-sale-other-platform', 'for-sale-b2b', 'instant-b2b', 'archived-instant-b2b', 'for-auction-live', 'cadeau', 'sold-online', 'sold-b2b', 'sold-other-platform', 'sold-display'].includes(product.status) && (
                         // Statut géré ailleurs (enchère, drop, réservé…) : affiché tel quel au lieu de « Brouillon ».
                         <option value={product.status} disabled>{formatStatus(product.status)}</option>
                       )}
@@ -565,6 +565,7 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, onBack,
                         <option value="for-sale-other-platform">À vendre sur autre plateforme</option>
                         <option value="for-sale-b2b">Revendeurs B2B uniquement</option>
                         <option value="instant-b2b">Achat immédiat B2B</option>
+                        <option value="for-auction-live">À vendre en live enchères</option>
                       </optgroup>
                       <optgroup label="🗄️ Archives">
                         <option value="archived-instant-b2b">Archivé achat immédiat</option>
