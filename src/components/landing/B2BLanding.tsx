@@ -16,7 +16,19 @@ import logo from './assets/logo_oze_paris_b2b.png';
 import logoWhite from './assets/logo_oze_paris_b2b_white.png';
 import {
   PERIOD, DISCORD_URL, WHATSAPP_NUMBER, WHATSAPP_DISPLAY, SUPPORT_EMAIL, AGENT_URL, PLANS, signupUrl, LOGIN_URL, type Plan, type SignupPlanId,
+  isBeforePriceIncrease,
 } from './plans';
+
+/** Annonce de la hausse des prix : vraie jusqu'au 31/12/2026 23:59 (Paris), revérifiée chaque minute. */
+const useBeforePriceIncrease = () => {
+  const [before, setBefore] = useState(() => isBeforePriceIncrease());
+  useEffect(() => {
+    if (!before) return;
+    const timer = window.setInterval(() => setBefore(isBeforePriceIncrease()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [before]);
+  return before;
+};
 
 /**
  * Landing page publique de pro.ozeparis.com (visiteur non connecté sur "/",
@@ -253,8 +265,8 @@ const WhatsAppIcon: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
-const PlanCard: React.FC<{ plan: Plan }> = ({ plan }) => {
-  const { name, pitch, price, featured, badge, intro, features, agent } = plan;
+const PlanCard: React.FC<{ plan: Plan; showNextPrice?: boolean }> = ({ plan, showNextPrice }) => {
+  const { name, pitch, price, nextPrice, featured, badge, intro, features, agent } = plan;
   // Les pass souscrivables passent d'abord par /inscription (infos du compte), qui redirige ensuite vers Stripe.
   const href = agent ? AGENT_URL : signupUrl(plan.id as SignupPlanId);
   const external = agent && !!WHATSAPP_NUMBER;
@@ -284,6 +296,11 @@ const PlanCard: React.FC<{ plan: Plan }> = ({ plan }) => {
       {!agent && price && (
         <p className={`mt-0.5 text-right text-[11px] font-medium sm:mt-1 sm:text-left sm:text-xs ${featured ? 'text-white/70' : 'text-gray-500'}`}>
           Sans engagement
+        </p>
+      )}
+      {showNextPrice && !agent && price && nextPrice && (
+        <p className={`mt-0.5 text-right text-[11px] sm:mt-1 sm:text-left sm:text-xs ${featured ? 'text-white/50' : 'text-gray-400'}`}>
+          {nextPrice}{PERIOD.replace(/^\s*\/\s*/, '/')} à partir du 1er janvier
         </p>
       )}
       <p className={`mt-3 hidden text-sm leading-relaxed sm:block ${featured ? 'text-white/70' : 'text-gray-600'}`}>{pitch}</p>
@@ -367,6 +384,7 @@ const FaqItem: React.FC<{ q: string; short: string; a: string }> = ({ q, short, 
 };
 
 export const B2BLanding: React.FC = () => {
+  const beforePriceIncrease = useBeforePriceIncrease();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -783,8 +801,14 @@ export const B2BLanding: React.FC = () => {
           <p className="mx-auto mt-4 max-w-xl text-center text-sm text-white/70 sm:text-base">
             Trois formules selon votre activité : drops, accès complet, ou accompagnement dédié pour les boutiques.
           </p>
+          {beforePriceIncrease && (
+            <div className="mx-auto mt-8 max-w-2xl rounded-2xl bg-white px-4 py-3 text-center text-gray-900 shadow-lg sm:mt-10 sm:px-6 sm:py-4">
+              <p className="text-sm font-semibold tracking-tight sm:text-base">Les prix augmentent le 1er janvier 2027.</p>
+              <p className="mt-0.5 text-xs text-gray-600 sm:text-sm">Abonne-toi avant pour garder ton tarif actuel.</p>
+            </div>
+          )}
           <div className="mx-auto mt-10 grid max-w-6xl grid-cols-1 items-stretch gap-5 sm:mt-16 sm:gap-6 lg:grid-cols-3 lg:items-center">
-            {PLANS.map((p) => <PlanCard key={p.id} plan={p} />)}
+            {PLANS.map((p) => <PlanCard key={p.id} plan={p} showNextPrice={beforePriceIncrease} />)}
           </div>
         </div>
       </section>

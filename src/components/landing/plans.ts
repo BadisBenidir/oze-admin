@@ -25,6 +25,15 @@ export const PASS_PRICE_VALUES = { drops: 49.9, revendeur: 79.9 } as const;
 /** Anciens tarifs, conservés par les abonnés inscrits avant la hausse. */
 export const LEGACY_PASS_PRICE_VALUES = { drops: 39.9, revendeur: 69.9 } as const;
 
+/**
+ * Annonce de la hausse du 1er janvier 2027 sur la landing (affichage seul :
+ * ne change ni PASS_PRICE_VALUES, ni Stripe, ni l'inscription). Visible
+ * jusqu'au 31/12/2026 23:59:59 heure de Paris (UTC+1 en hiver), puis masquée.
+ */
+export const PRICE_INCREASE_DEADLINE = new Date('2026-12-31T23:59:59+01:00');
+export const NEXT_PASS_PRICE_VALUES = { drops: 59.9, revendeur: 89.9 } as const;
+export const isBeforePriceIncrease = (now: Date = new Date()) => now.getTime() <= PRICE_INCREASE_DEADLINE.getTime();
+
 export const formatPassPrice = (n: number) =>
   `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
@@ -61,6 +70,8 @@ export type Plan = {
   name: string;
   pitch: string;
   price: string;
+  /** Prix à partir du 1er janvier 2027 (annonce de la hausse, voir PRICE_INCREASE_DEADLINE). */
+  nextPrice?: string;
   featured?: boolean;
   badge?: string;
   intro?: string;
@@ -74,6 +85,7 @@ export const PLANS: Plan[] = [
     name: 'Pass Drops',
     pitch: 'Pour acheter sur le catalogue et les drops, à l\'unité.',
     price: formatPassPrice(PASS_PRICE_VALUES.drops),
+    nextPrice: formatPassPrice(NEXT_PASS_PRICE_VALUES.drops),
     features: [
       { label: 'Drops & catalogue B2B, achat à l\'unité', included: true },
       { label: 'Certificats Entrupy disponibles', included: true },
@@ -87,6 +99,7 @@ export const PLANS: Plan[] = [
     name: 'Pass Revendeur',
     pitch: 'L\'accès complet à la plateforme pour les revendeurs.',
     price: formatPassPrice(PASS_PRICE_VALUES.revendeur),
+    nextPrice: formatPassPrice(NEXT_PASS_PRICE_VALUES.revendeur),
     featured: true,
     badge: 'Accès complet',
     features: [
