@@ -268,6 +268,7 @@ export const ResellerProfile: React.FC = () => {
                     <option value="Suisse">Suisse</option>
                     <option value="Luxembourg">Luxembourg</option>
                     <option value="Monaco">Monaco</option>
+                    <option value="Espagne">Espagne</option>
                   </select>
                 </div>
                 <p className="text-xs text-gray-500 mt-1">Utilisée pour préremplir "Livrer à mon entreprise" au moment de la commande.</p>

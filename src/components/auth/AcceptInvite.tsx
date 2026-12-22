@@ -381,6 +381,7 @@ export const AcceptInvite: React.FC = () => {
                 <option value="Suisse">Suisse</option>
                 <option value="Luxembourg">Luxembourg</option>
                 <option value="Monaco">Monaco</option>
+                <option value="Espagne">Espagne</option>
               </select>
             </div>
 

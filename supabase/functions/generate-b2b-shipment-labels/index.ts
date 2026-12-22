@@ -49,6 +49,7 @@ const SENDER_ADDRESS = {
 
 const COUNTRY_CODES: Record<string, string> = {
   france: 'FR', belgique: 'BE', belgium: 'BE', suisse: 'CH', switzerland: 'CH', luxembourg: 'LU',
+  espagne: 'ES', spain: 'ES', españa: 'ES',
 };
 
 // Repli quand aucun pays explicite n'est fourni par le point relais (le
