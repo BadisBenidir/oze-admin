@@ -41,7 +41,7 @@ const PriceIncreaseBar: React.FC<{ countdown: Countdown; onClick: () => void }> 
   <button
     type="button"
     onClick={onClick}
-    className="flex w-full items-center justify-center gap-x-2 bg-red-600 px-3 py-2 text-center text-[11px] font-medium leading-tight text-white transition-colors hover:bg-red-700 sm:gap-x-3 sm:text-sm"
+    className="flex w-full items-center justify-center gap-x-2 border-b border-white/10 bg-neutral-950 px-3 py-2 text-center text-[11px] font-medium leading-tight text-white transition-colors hover:bg-black sm:gap-x-3 sm:text-sm"
   >
     <Clock className="hidden h-4 w-4 flex-shrink-0 sm:block" />
     <span>
@@ -57,8 +57,8 @@ const PriceIncreaseBar: React.FC<{ countdown: Countdown; onClick: () => void }> 
 
 /** Encart au-dessus des pass : compte à rebours détaillé et prix avant / après. */
 const PriceIncreaseNotice: React.FC<{ countdown: Countdown }> = ({ countdown }) => (
-  <div className="mx-auto mt-8 max-w-3xl overflow-hidden rounded-2xl bg-white text-gray-900 shadow-2xl ring-4 ring-red-600 sm:mt-10 sm:rounded-3xl">
-    <div className="bg-red-600 px-4 py-2 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-white sm:text-xs">
+  <div className="mx-auto mt-8 max-w-3xl overflow-hidden rounded-2xl bg-white text-gray-900 shadow-2xl ring-1 ring-white/20 sm:mt-10 sm:rounded-3xl">
+    <div className="bg-neutral-950 px-4 py-2 text-center text-[11px] font-semibold uppercase tracking-[0.25em] text-white/80 sm:text-xs">
       Derniers jours au tarif actuel
     </div>
     <div className="px-4 py-5 text-center sm:px-8 sm:py-7">
@@ -87,7 +87,7 @@ const PriceIncreaseNotice: React.FC<{ countdown: Countdown }> = ({ countdown }) 
               <span className="font-semibold">{pl.price}</span>
               <span className="text-gray-400"> aujourd'hui</span>
             </p>
-            <p className="text-red-600">
+            <p className="text-gray-900">
               <span className="font-semibold">{pl.nextPrice}</span> dès le 1er janvier
             </p>
           </div>
@@ -367,7 +367,7 @@ const PlanCard: React.FC<{ plan: Plan; showNextPrice?: boolean }> = ({ plan, sho
       )}
       {showNextPrice && !agent && price && nextPrice && (
         <p className="mt-2 flex justify-end sm:mt-3 sm:justify-start">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white sm:px-3 sm:text-xs">
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:px-3 sm:text-xs ${featured ? 'bg-white text-black' : 'bg-neutral-950 text-white'}`}>
             <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
             {nextPrice}{PERIOD.replace(/^\s*\/\s*/, '/')} à partir du 1er janvier
           </span>
