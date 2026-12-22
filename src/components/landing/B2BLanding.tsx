@@ -3,7 +3,7 @@ import { MarketHighlights } from './MarketHighlights';
 import { Analytics } from '@vercel/analytics/react';
 import {
   ArrowRight, ChevronDown, Gavel, LayoutGrid, Menu, PackageSearch, X, Check, ShieldCheck, Users, Euro, UserRound, Mail,
-  Wallet, Percent,
+  Wallet, Percent, Clock,
 } from 'lucide-react';
 import {
   COMPANY_LEGAL_NAME, COMPANY_SIRET, COMPANY_RCS, COMPANY_VAT_NUMBER, COMPANY_ADDRESS,
@@ -16,19 +16,86 @@ import logo from './assets/logo_oze_paris_b2b.png';
 import logoWhite from './assets/logo_oze_paris_b2b_white.png';
 import {
   PERIOD, DISCORD_URL, WHATSAPP_NUMBER, WHATSAPP_DISPLAY, SUPPORT_EMAIL, AGENT_URL, PLANS, signupUrl, LOGIN_URL, type Plan, type SignupPlanId,
-  isBeforePriceIncrease,
+  isBeforePriceIncrease, PRICE_INCREASE_DEADLINE,
 } from './plans';
 
-/** Annonce de la hausse des prix : vraie jusqu'au 31/12/2026 23:59 (Paris), revérifiée chaque minute. */
-const useBeforePriceIncrease = () => {
-  const [before, setBefore] = useState(() => isBeforePriceIncrease());
+/** Annonce de la hausse des prix : temps restant avant le 31/12/2026 23:59:59 (Paris), mis à jour chaque seconde ; null une fois passé. */
+const usePriceIncreaseCountdown = () => {
+  const remaining = () => (isBeforePriceIncrease() ? PRICE_INCREASE_DEADLINE.getTime() - Date.now() : null);
+  const [ms, setMs] = useState<number | null>(remaining);
   useEffect(() => {
-    if (!before) return;
-    const timer = window.setInterval(() => setBefore(isBeforePriceIncrease()), 60_000);
+    if (ms === null) return;
+    const timer = window.setInterval(() => setMs(remaining()), 1000);
     return () => window.clearInterval(timer);
-  }, [before]);
-  return before;
+  }, [ms === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (ms === null) return null;
+  const total = Math.max(0, Math.floor(ms / 1000));
+  return { days: Math.floor(total / 86400), hours: Math.floor((total % 86400) / 3600), minutes: Math.floor((total % 3600) / 60), seconds: total % 60 };
 };
+type Countdown = NonNullable<ReturnType<typeof usePriceIncreaseCountdown>>;
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const countdownShort = (c: Countdown) => (c.days > 0 ? `${c.days} j ${pad2(c.hours)} h ${pad2(c.minutes)} min` : `${pad2(c.hours)} h ${pad2(c.minutes)} min ${pad2(c.seconds)} s`);
+
+/** Barre fixe en haut de page : hausse des prix + compte à rebours, renvoie vers les offres. */
+const PriceIncreaseBar: React.FC<{ countdown: Countdown; onClick: () => void }> = ({ countdown, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="flex w-full items-center justify-center gap-x-2 bg-red-600 px-3 py-2 text-center text-[11px] font-medium leading-tight text-white transition-colors hover:bg-red-700 sm:gap-x-3 sm:text-sm"
+  >
+    <Clock className="hidden h-4 w-4 flex-shrink-0 sm:block" />
+    <span>
+      <strong className="font-semibold">Hausse des prix le 1er janvier</strong>
+      <span className="hidden sm:inline"> · garde ton tarif actuel en t'abonnant avant</span>
+      {' · '}plus que <strong className="font-semibold tabular-nums">{countdownShort(countdown)}</strong>
+    </span>
+    <span className="hidden items-center gap-1 whitespace-nowrap underline underline-offset-2 sm:inline-flex">
+      J'en profite <ArrowRight className="h-3.5 w-3.5" />
+    </span>
+  </button>
+);
+
+/** Encart au-dessus des pass : compte à rebours détaillé et prix avant / après. */
+const PriceIncreaseNotice: React.FC<{ countdown: Countdown }> = ({ countdown }) => (
+  <div className="mx-auto mt-8 max-w-3xl overflow-hidden rounded-2xl bg-white text-gray-900 shadow-2xl ring-4 ring-red-600 sm:mt-10 sm:rounded-3xl">
+    <div className="bg-red-600 px-4 py-2 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-white sm:text-xs">
+      Derniers jours au tarif actuel
+    </div>
+    <div className="px-4 py-5 text-center sm:px-8 sm:py-7">
+      <p className="text-xl font-semibold tracking-tight sm:text-3xl">Les prix augmentent le 1er janvier 2027</p>
+      <p className="mt-1.5 text-sm text-gray-600 sm:text-base">
+        Abonne-toi avant pour <strong className="text-gray-900">garder ton tarif actuel</strong>.
+      </p>
+      <div className="mx-auto mt-5 grid max-w-md grid-cols-4 gap-2 sm:gap-3">
+        {([
+          [countdown.days, 'jours'],
+          [countdown.hours, 'heures'],
+          [countdown.minutes, 'min'],
+          [countdown.seconds, 's'],
+        ] as const).map(([value, label]) => (
+          <div key={label} className="rounded-xl bg-neutral-950 py-2.5 text-white sm:py-3">
+            <p className="text-2xl font-semibold tabular-nums leading-none sm:text-4xl">{pad2(value)}</p>
+            <p className="mt-1 text-[10px] uppercase tracking-wider text-white/60 sm:text-xs">{label}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mx-auto mt-5 grid max-w-md grid-cols-2 gap-2 text-left text-xs sm:gap-3 sm:text-sm">
+        {PLANS.filter((pl) => pl.price && pl.nextPrice).map((pl) => (
+          <div key={pl.id} className="rounded-xl border border-gray-200 px-3 py-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-gray-500 sm:text-[11px]">{pl.name}</p>
+            <p className="mt-0.5">
+              <span className="font-semibold">{pl.price}</span>
+              <span className="text-gray-400"> aujourd'hui</span>
+            </p>
+            <p className="text-red-600">
+              <span className="font-semibold">{pl.nextPrice}</span> dès le 1er janvier
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </div>
+);
 
 /**
  * Landing page publique de pro.ozeparis.com (visiteur non connecté sur "/",
@@ -299,8 +366,11 @@ const PlanCard: React.FC<{ plan: Plan; showNextPrice?: boolean }> = ({ plan, sho
         </p>
       )}
       {showNextPrice && !agent && price && nextPrice && (
-        <p className={`mt-0.5 text-right text-[11px] sm:mt-1 sm:text-left sm:text-xs ${featured ? 'text-white/50' : 'text-gray-400'}`}>
-          {nextPrice}{PERIOD.replace(/^\s*\/\s*/, '/')} à partir du 1er janvier
+        <p className="mt-2 flex justify-end sm:mt-3 sm:justify-start">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white sm:px-3 sm:text-xs">
+            <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+            {nextPrice}{PERIOD.replace(/^\s*\/\s*/, '/')} à partir du 1er janvier
+          </span>
         </p>
       )}
       <p className={`mt-3 hidden text-sm leading-relaxed sm:block ${featured ? 'text-white/70' : 'text-gray-600'}`}>{pitch}</p>
@@ -384,7 +454,8 @@ const FaqItem: React.FC<{ q: string; short: string; a: string }> = ({ q, short, 
 };
 
 export const B2BLanding: React.FC = () => {
-  const beforePriceIncrease = useBeforePriceIncrease();
+  const countdown = usePriceIncreaseCountdown();
+  const beforePriceIncrease = countdown !== null;
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -425,6 +496,7 @@ export const B2BLanding: React.FC = () => {
           transparent ? 'border-b border-transparent bg-transparent' : 'border-b border-gray-100 bg-white'
         }`}
       >
+        {countdown && <PriceIncreaseBar countdown={countdown} onClick={() => handleNav('tarifs')} />}
         {/* Mobile : menu à gauche, logo centré, connexion à droite. Desktop : logo, nav, actions. */}
         <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:h-20">
           <button
@@ -501,7 +573,7 @@ export const B2BLanding: React.FC = () => {
 
       {/* HERO — photo plein écran sous le header transparent, texte centré par-dessus */}
       <section>
-        <div className="relative flex min-h-screen items-center overflow-hidden bg-neutral-900 pb-16 pt-28">
+        <div className={`relative flex min-h-screen items-center overflow-hidden bg-neutral-900 pb-16 ${beforePriceIncrease ? 'pt-36' : 'pt-28'}`}>
         <img src={heroImg} alt="" className="absolute inset-0 h-full w-full object-cover object-[40%_100%]" />
         <div className="pointer-events-none absolute inset-0 bg-black/45" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/50" />
@@ -801,12 +873,7 @@ export const B2BLanding: React.FC = () => {
           <p className="mx-auto mt-4 max-w-xl text-center text-sm text-white/70 sm:text-base">
             Trois formules selon votre activité : drops, accès complet, ou accompagnement dédié pour les boutiques.
           </p>
-          {beforePriceIncrease && (
-            <div className="mx-auto mt-8 max-w-2xl rounded-2xl bg-white px-4 py-3 text-center text-gray-900 shadow-lg sm:mt-10 sm:px-6 sm:py-4">
-              <p className="text-sm font-semibold tracking-tight sm:text-base">Les prix augmentent le 1er janvier 2027.</p>
-              <p className="mt-0.5 text-xs text-gray-600 sm:text-sm">Abonne-toi avant pour garder ton tarif actuel.</p>
-            </div>
-          )}
+          {countdown && <PriceIncreaseNotice countdown={countdown} />}
           <div className="mx-auto mt-10 grid max-w-6xl grid-cols-1 items-stretch gap-5 sm:mt-16 sm:gap-6 lg:grid-cols-3 lg:items-center">
             {PLANS.map((p) => <PlanCard key={p.id} plan={p} showNextPrice={beforePriceIncrease} />)}
           </div>
