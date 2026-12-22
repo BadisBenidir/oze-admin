@@ -41,9 +41,10 @@ interface ProductDetailProps {
   onBack: () => void;
   onEdit?: (productId: string) => void;
   onProductUpdate?: () => void; // Callback pour actualiser la liste
+  backLabel?: string; // Libellé du bouton retour (ex. « Retour aux sacs » depuis l'association Whatnot)
 }
 
-export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, onBack, onEdit, onProductUpdate }) => {
+export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, onBack, onEdit, onProductUpdate, backLabel }) => {
   const { show: showFigure } = useHideFigures();
   const { isAdmin } = useAdminAuth();
   const [product, setProduct] = useState<Product | null>(null);
@@ -303,7 +304,7 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, onBack,
           className="flex items-center text-gray-600 hover:text-gray-800 mb-4"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
-          Retour à la liste
+          {backLabel ?? 'Retour à la liste'}
         </button>
         <div className="text-center py-12">
           <Package className="h-12 w-12 text-gray-400 mx-auto mb-4" />
@@ -323,7 +324,7 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, onBack,
           className="flex items-center text-gray-600 hover:text-gray-800 mb-4 transition-colors touch-manipulation min-h-[44px]"
         >
           <ArrowLeft className="h-4 w-4 mr-2" />
-          <span className="text-sm md:text-base">Retour à la liste des produits</span>
+          <span className="text-sm md:text-base">{backLabel ?? 'Retour à la liste des produits'}</span>
         </button>
         
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between space-y-4 lg:space-y-0">

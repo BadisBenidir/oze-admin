@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { CheckCircle, Package, Search, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle, Eye, Package, Search, Sparkles, X } from 'lucide-react';
 import { euros, parisDate, type LivesApi, type MatchCandidate, type SaleFigure } from '../../../services/livesWhatnotApi';
+import { ProductDetail } from '../../pages/ProductDetail';
 
 interface Props {
   api: LivesApi;
@@ -21,6 +22,11 @@ export const MatchSaleModal: React.FC<Props> = ({ api, sale, onClose, onLinked }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Fiche complète du sac (photos, état, description…) ouverte par-dessus,
+  // pour vérifier avant d'associer. reload relance la liste à la fermeture
+  // (la fiche permet de modifier le sac, son statut a pu changer).
+  const [viewing, setViewing] = useState<MatchCandidate | null>(null);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(search.trim()), 250);
@@ -40,13 +46,14 @@ export const MatchSaleModal: React.FC<Props> = ({ api, sale, onClose, onLinked }
     return () => {
       cancelled = true;
     };
-  }, [api, sale, debounced]);
+  }, [api, sale, debounced, reload]);
 
   useEffect(() => {
     if (!sale) {
       setSearch('');
       setDebounced('');
       setItems([]);
+      setViewing(null);
     }
   }, [sale]);
 
@@ -65,6 +72,7 @@ export const MatchSaleModal: React.FC<Props> = ({ api, sale, onClose, onLinked }
     setError(null);
     try {
       await api.link(sale.sale_id, c.product_id);
+      setViewing(null);
       onLinked(`« ${sale.title} » associé à ${c.reference ?? c.name} : sac passé en vendu à ${euros(sale.price_ttc_cents)} ✅`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -72,6 +80,39 @@ export const MatchSaleModal: React.FC<Props> = ({ api, sale, onClose, onLinked }
       setBusy(null);
     }
   };
+
+  const closeSheet = () => {
+    setViewing(null);
+    setReload((n) => n + 1);
+  };
+
+  if (viewing) {
+    return (
+      <div className="fixed inset-0 z-[60] bg-gray-50 overflow-y-auto">
+        <div className="sticky top-0 z-10 bg-white border-b border-gray-200 shadow-sm">
+          <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-3">
+            <button onClick={closeSheet} className="flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900">
+              <ArrowLeft className="h-4 w-4" /> Retour aux sacs
+            </button>
+            <div className="flex-1 min-w-0 text-sm text-gray-700 truncate">
+              Vente Whatnot : <span className="font-semibold text-gray-900">{sale.title}</span> · {euros(sale.price_ttc_cents)} ·{' '}
+              {parisDate(sale.sold_at)}
+            </div>
+            {error && <p className="w-full sm:w-auto text-sm text-red-700">{error}</p>}
+            <button
+              onClick={() => link(viewing)}
+              disabled={busy !== null}
+              className="flex items-center gap-1 px-4 py-2 text-sm text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+            >
+              <CheckCircle className="h-4 w-4" />
+              {busy === viewing.product_id ? 'Association…' : `Associer ${viewing.reference ?? 'ce sac'}`}
+            </button>
+          </div>
+        </div>
+        <ProductDetail productId={viewing.product_id} onBack={closeSheet} backLabel="Retour aux sacs" />
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
@@ -132,9 +173,17 @@ export const MatchSaleModal: React.FC<Props> = ({ api, sale, onClose, onLinked }
                   const profit = c.cost_cents === null ? null : sale.reste_avant_cout_cents - c.cost_cents;
                   return (
                     <div key={c.product_id} className={`rounded-lg border p-3 ${suggested.has(c.product_id) ? 'border-indigo-300 ring-1 ring-indigo-200' : 'border-gray-200'}`}>
-                      <div className="flex gap-3">
-                        <div className="h-20 w-20 flex-shrink-0 rounded-md bg-gray-100 overflow-hidden flex items-center justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setViewing(c)}
+                        title="Voir la fiche complète (photos, état, description)"
+                        className="group w-full flex gap-3 text-left rounded-md hover:bg-gray-50"
+                      >
+                        <div className="relative h-20 w-20 flex-shrink-0 rounded-md bg-gray-100 overflow-hidden flex items-center justify-center">
                           {c.image ? <img src={c.image} alt={c.name} className="h-full w-full object-cover" /> : <Package className="h-6 w-6 text-gray-400" />}
+                          <span className="absolute inset-0 hidden group-hover:flex items-center justify-center bg-black/40 text-white">
+                            <Eye className="h-5 w-5" />
+                          </span>
                         </div>
                         <div className="min-w-0 flex-1">
                           {suggested.has(c.product_id) && (
@@ -148,8 +197,11 @@ export const MatchSaleModal: React.FC<Props> = ({ api, sale, onClose, onLinked }
                             {c.brand_name ?? 'Sans marque'}
                             {c.condition ? ` · État ${c.condition}` : ''}
                           </p>
+                          <span className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 group-hover:underline">
+                            <Eye className="h-3 w-3" /> Voir la fiche
+                          </span>
                         </div>
-                      </div>
+                      </button>
                       <dl className="mt-2 grid grid-cols-2 gap-x-2 text-xs">
                         <dt className="text-gray-500">Coût</dt>
                         <dd className="text-right text-gray-900">
