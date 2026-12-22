@@ -15,7 +15,16 @@ const consumeMemberAccess = async () => {
   if (error) console.error('Accès membre : lien invalide ou expiré', error.message);
 };
 
-consumeMemberAccess().finally(() => {
+// Aperçu local « Lives Whatnot » (développement uniquement : retiré du site en ligne).
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('apercu') === 'lives-whatnot') {
+  import('./dev/LivesPreview').then(({ LivesPreview }) =>
+    createRoot(document.getElementById('root')!).render(
+      <StrictMode>
+        <LivesPreview />
+      </StrictMode>
+    )
+  );
+} else consumeMemberAccess().finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

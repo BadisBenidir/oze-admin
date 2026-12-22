@@ -176,7 +176,7 @@ export const fetchAccountingRawData = async (): Promise<AccountingRawData> => {
     }));
 
     type LiveRow = { id: string; name: string; sale_price: number; purchase_price: number | null; updated_at: string; brand: { name: string } | null };
-    const liveSales: AccountingLiveSale[] = ((liveRes.data || []) as unknown as LiveRow[]).map((p) => ({
+    let liveSales: AccountingLiveSale[] = ((liveRes.data || []) as unknown as LiveRow[]).map((p) => ({
       id: p.id,
       name: p.name,
       sale_price: Number(p.sale_price) || 0,
@@ -184,6 +184,22 @@ export const fetchAccountingRawData = async (): Promise<AccountingRawData> => {
       brand_name: p.brand?.name || null,
       sold_at: p.updated_at,
     }));
+    // Ventes Whatnot (0322) : prix réellement payé et vraie date de vente,
+    // anciennes ventes saisies à la main incluses, sans double comptage. Si
+    // la fonction n'existe pas encore (avant la migration), l'ancienne
+    // lecture ci-dessus reste utilisée.
+    const whatnotRes = await supabase.rpc('accounting_live_sales', { p_since: windowStart });
+    if (!whatnotRes.error) {
+      type WhatnotRow = { id: string; name: string; sale_price: number; purchase_price: number | null; brand_name: string | null; sold_at: string };
+      liveSales = ((whatnotRes.data || []) as WhatnotRow[]).map((r) => ({
+        id: r.id,
+        name: r.name,
+        sale_price: Number(r.sale_price) || 0,
+        purchase_price: r.purchase_price != null ? Number(r.purchase_price) : null,
+        brand_name: r.brand_name || null,
+        sold_at: r.sold_at,
+      }));
+    }
 
     type SourcingRow = { id: string; reference: string | null; reseller_id: string; advance_amount: number; paid_amount: number | null; paid_at: string | null; status: 'active' | 'completed' | 'cancelled'; order_id: string | null; created_at: string; completed_at: string | null; resellers: { company_name: string } | null; requester: { first_name: string | null; last_name: string | null } | null };
     const allAdvances: AccountingSourcingAdvance[] = ((sourcingRes.data || []) as unknown as SourcingRow[]).map((m) => ({

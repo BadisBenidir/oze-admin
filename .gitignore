@@ -6,3 +6,6 @@ dist
 .env*
 !.env.example
 exports/
+
+# Données locales des tests Lives Whatnot (CSV réel, extraits de la base) : jamais versionnées
+supabase/tests/lives_whatnot/.local/

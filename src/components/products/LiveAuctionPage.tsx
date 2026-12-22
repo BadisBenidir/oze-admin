@@ -1,33 +1,37 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { supabase } from '../../lib/supabase';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { deleteProductAdmin, archivedNotice } from '../../services/productDeletionService';
 import { Card, CardContent } from '../ui/Card';
 import { Modal } from '../ui/Modal';
 import { ProductLabel } from './ProductLabel';
 import { LiveProductForm } from './LiveProductForm';
-import { Package, Edit, Eye, Tag, Trash2, Image as ImageIcon, AlertCircle, Gavel, CheckCircle, Plus } from 'lucide-react';
+import { Package, Edit, Eye, Tag, Trash2, Image as ImageIcon, AlertCircle, Gavel, CheckCircle, Plus, FileUp, Link2, Undo2, AlertTriangle } from 'lucide-react';
+import {
+  supabaseLivesApi,
+  euros,
+  parisDate,
+  type CsvImportResult,
+  type FeeVatMode,
+  type LiveProduct,
+  type LivesApi,
+  type LiveTotals,
+  type SaleFigure,
+} from '../../services/livesWhatnotApi';
+import { WhatnotLivesPanel } from './live/WhatnotLivesPanel';
+import { MatchSaleModal } from './live/MatchSaleModal';
+import { WhatnotCsvImportModal } from './live/WhatnotCsvImportModal';
 
-type AuctionStatus = 'for-auction-live' | 'sold-auction';
-
-interface AuctionProduct {
-  id: string;
-  name: string;
-  reference: string | null;
-  barcode: string | null;
-  images: string[];
-  main_image_index: number;
-  sale_price: number;
-  status: AuctionStatus;
-  condition: string | null;
-  created_at: string;
-  brand?: { name: string } | null;
-}
+type AuctionProduct = LiveProduct;
 
 interface LiveAuctionPageProps {
   /** Conservé pour compat ; l'édition Live se fait désormais via le formulaire dédié. */
   onEdit?: (productId: string) => void;
   /** Ouvre la fiche détail du produit. */
   onView: (productId: string) => void;
+  /** Accès aux données (aperçu local de développement : données figées). */
+  api?: LivesApi;
+  /** Aperçu local : ouvre directement l'association d'une commande / l'import CSV. */
+  previewMatchOrderRef?: string;
+  previewCsvText?: string;
 }
 
 // Convertit une saisie texte (virgule ou point) en nombre ; 0 si vide/invalide.
@@ -43,7 +47,7 @@ const parseAmount = (value: string): number => {
  *   - for-auction-live : à vendre en live
  *   - sold-auction     : vendu en live (clôturé)
  */
-export const LiveAuctionPage: React.FC<LiveAuctionPageProps> = ({ onView }) => {
+export const LiveAuctionPage: React.FC<LiveAuctionPageProps> = ({ onView, api = supabaseLivesApi, previewMatchOrderRef, previewCsvText }) => {
   const [items, setItems] = useState<AuctionProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,24 +59,86 @@ export const LiveAuctionPage: React.FC<LiveAuctionPageProps> = ({ onView }) => {
   const [saving, setSaving] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
+  // Ventes Whatnot (0322) : par live et par vente.
+  const [lives, setLives] = useState<LiveTotals[]>([]);
+  const [figures, setFigures] = useState<SaleFigure[]>([]);
+  const [whatnotError, setWhatnotError] = useState<string | null>(null);
+  const [matchSale, setMatchSale] = useState<SaleFigure | null>(null);
+  const [csvOpen, setCsvOpen] = useState(Boolean(previewCsvText));
+  const [savingLive, setSavingLive] = useState<string | null>(null);
 
   const fetchAuction = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const { data, error } = await supabase
-      .from('products')
-      .select('id, name, reference, barcode, images, main_image_index, sale_price, status, condition, created_at, brand:brands(name)')
-      .in('status', ['for-auction-live', 'sold-auction'])
-      .is('sale_archived_at', null)
-      .order('created_at', { ascending: false });
-    if (error) setError(error.message);
-    else setItems((data as unknown as AuctionProduct[]) || []);
+    const [products, totals, figs] = await Promise.allSettled([api.listLiveProducts(), api.liveTotals(), api.salesFigures()]);
+    if (products.status === 'fulfilled') setItems(products.value);
+    else setError(products.reason instanceof Error ? products.reason.message : String(products.reason));
+    if (totals.status === 'fulfilled' && figs.status === 'fulfilled') {
+      setLives(totals.value);
+      setFigures(figs.value);
+      setWhatnotError(null);
+    } else {
+      const reason = totals.status === 'rejected' ? totals.reason : figs.status === 'rejected' ? figs.reason : null;
+      setWhatnotError(reason instanceof Error ? reason.message : String(reason));
+    }
     setLoading(false);
-  }, []);
+  }, [api]);
 
   useEffect(() => {
     fetchAuction();
   }, [fetchAuction]);
+
+  // Ventes Whatnot actives sans sac, annulées, et vente liée à chaque sac.
+  const toMatch = useMemo(() => figures.filter((f) => f.active && !f.product_id).sort((a, b) => a.sold_at.localeCompare(b.sold_at)), [figures]);
+  const cancelledSales = useMemo(() => figures.filter((f) => !f.active), [figures]);
+  const saleByProduct = useMemo(() => {
+    const m = new Map<string, SaleFigure>();
+    figures.forEach((f) => {
+      if (f.product_id && f.active) m.set(f.product_id, f);
+    });
+    return m;
+  }, [figures]);
+
+  // Aperçu local : ouverture directe de l'association demandée.
+  useEffect(() => {
+    if (!previewMatchOrderRef || matchSale) return;
+    const s = figures.find((f) => f.order_ref === previewMatchOrderRef);
+    if (s) setMatchSale(s);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [figures, previewMatchOrderRef]);
+
+  const unlinkSale = async (sale: SaleFigure) => {
+    if (!confirm(`Annuler l’association de « ${sale.title} » avec ${sale.product_reference ?? 'ce sac'} ?
+
+Le sac redevient « à vendre » avec son prix d’avant, et la vente revient dans « À associer ».`)) return;
+    try {
+      await api.unlink(sale.sale_id);
+      setMessage({ ok: true, text: `Association annulée : ${sale.product_reference ?? 'le sac'} est de nouveau à vendre.` });
+    } catch (err) {
+      setMessage({ ok: false, text: `Impossible d’annuler l’association : ${err instanceof Error ? err.message : String(err)}` });
+    }
+    fetchAuction();
+  };
+
+  const changeFeeVatMode = async (liveId: string, mode: FeeVatMode) => {
+    setSavingLive(liveId);
+    try {
+      await api.setFeeVatMode(liveId, mode);
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    }
+    setSavingLive(null);
+    fetchAuction();
+  };
+
+  const onCsvImported = (r: CsvImportResult) => {
+    setCsvOpen(false);
+    setMessage({
+      ok: true,
+      text: `Import Whatnot : ${r.sales_new} nouvelle(s) vente(s), ${r.sales_updated} mise(s) à jour${r.cancelled ? `, ${r.cancelled} annulée(s)` : ''}${r.auto_linked ? `, ${r.auto_linked} associée(s) automatiquement` : ''}. ${r.to_match} à associer.`,
+    });
+    fetchAuction();
+  };
 
   const openSellModal = (id: string, name: string, currentPrice: number) => {
     setSellTarget({ id, name });
@@ -89,15 +155,14 @@ export const LiveAuctionPage: React.FC<LiveAuctionPageProps> = ({ onView }) => {
       return;
     }
     setSaving(true);
-    const { error } = await supabase
-      .from('products')
-      .update({ status: 'sold-auction', sale_price: price })
-      .eq('id', sellTarget.id);
-    setSaving(false);
-    if (error) {
-      setMessage({ ok: false, text: `Impossible de clôturer « ${sellTarget.name} » : ${error.message}` });
+    try {
+      await api.markSold(sellTarget.id, price);
+    } catch (err) {
+      setSaving(false);
+      setMessage({ ok: false, text: `Impossible de clôturer « ${sellTarget.name} » : ${err instanceof Error ? err.message : String(err)}` });
       return;
     }
+    setSaving(false);
     setMessage({ ok: true, text: `${sellTarget.name} vendu en live à ${price.toFixed(2)} € ✅` });
     setSellTarget(null);
     setSellPrice('');
@@ -123,6 +188,7 @@ export const LiveAuctionPage: React.FC<LiveAuctionPageProps> = ({ onView }) => {
     const thumb = product.images?.[product.main_image_index] || product.images?.[0];
     const photoCount = product.images?.length || 0;
     const isSold = product.status === 'sold-auction';
+    const sale = saleByProduct.get(product.id);
     return (
       <Card key={product.id}>
         <CardContent className="p-4">
@@ -150,15 +216,47 @@ export const LiveAuctionPage: React.FC<LiveAuctionPageProps> = ({ onView }) => {
                   État {product.condition}
                 </span>
               )}
-              <p className={`mt-0.5 text-sm font-medium ${product.sale_price > 0 ? 'text-gray-900' : 'text-orange-600'}`}>
-                {product.sale_price > 0 ? `${product.sale_price.toFixed(2)} €` : 'Prix à définir'}
-              </p>
+              {sale ? (
+                <p className="mt-0.5 text-sm font-medium text-gray-900">
+                  Payé {euros(sale.price_ttc_cents)} <span className="text-xs font-normal text-gray-500">· {sale.title} · {parisDate(sale.sold_at)}</span>
+                </p>
+              ) : (
+                <p className={`mt-0.5 text-sm font-medium ${product.sale_price > 0 ? 'text-gray-900' : 'text-orange-600'}`}>
+                  {product.sale_price > 0 ? `${isSold ? 'Vendu' : 'Prix prévu'} ${product.sale_price.toFixed(2)} €` : 'Prix à définir'}
+                </p>
+              )}
+              {!sale && product.purchase_price !== null && product.purchase_price !== undefined && (
+                <p className="text-xs text-gray-500">Prix d’achat {euros(Math.round(product.purchase_price * 100))}</p>
+              )}
               <p className={`mt-1 inline-flex items-center gap-1 text-xs ${photoCount === 0 ? 'text-orange-600' : 'text-gray-500'}`}>
                 <ImageIcon className="h-3 w-3" />
                 {photoCount} photo{photoCount > 1 ? 's' : ''}
               </p>
             </div>
           </div>
+
+          {sale && (
+            <div className={`mt-3 rounded-lg border p-2 text-xs ${sale.loss ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-gray-50'}`}>
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+                <dt className="text-gray-500">CA HT</dt><dd className="text-right">{euros(sale.ca_ht_cents)}</dd>
+                <dt className="text-gray-500">TVA collectée</dt><dd className="text-right">{euros(sale.tva_collectee_cents)}</dd>
+                <dt className="text-gray-500">Frais Whatnot{sale.fees_estimated ? ' (estimés)' : ''}</dt><dd className="text-right">{euros(sale.whatnot_fees_cost_cents)}</dd>
+                <dt className="text-gray-500">Coût{sale.cost_estimated ? ' (estimé)' : ''}</dt><dd className="text-right">{sale.cost_missing ? 'manquant' : euros(sale.cost_cents)}</dd>
+                <dt className="font-medium text-gray-700">Bénéfice</dt>
+                <dd className={`text-right font-semibold ${sale.profit_cents === null ? 'text-gray-400' : sale.loss ? 'text-red-600' : 'text-green-700'}`}>
+                  {sale.profit_cents === null ? 'incomplet' : euros(sale.profit_cents)}
+                </dd>
+                <dt className="text-gray-500">Marge (% du coût)</dt>
+                <dd className={`text-right ${sale.loss ? 'text-red-600' : ''}`}>{sale.margin_pct === null ? '—' : `${String(sale.margin_pct).replace('.', ',')} %`}</dd>
+              </dl>
+              <button
+                onClick={() => unlinkSale(sale)}
+                className="mt-2 w-full flex items-center justify-center gap-1 px-2 py-1 text-xs text-gray-700 bg-white border border-gray-200 rounded-md hover:bg-gray-100"
+              >
+                <Undo2 className="h-3 w-3" /> Annuler l’association
+              </button>
+            </div>
+          )}
 
           {!isSold && (
             <button
@@ -224,13 +322,22 @@ export const LiveAuctionPage: React.FC<LiveAuctionPageProps> = ({ onView }) => {
               : `${items.length} article${items.length > 1 ? 's' : ''} • ${toSellItems.length} à vendre • ${soldItems.length} vendu${soldItems.length > 1 ? 's' : ''}`}
           </p>
         </div>
-        <button
-          onClick={() => { setEditId(null); setFormOpen(true); }}
-          className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium"
-        >
-          <Plus className="h-4 w-4" />
-          Nouvel article Live
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button
+            onClick={() => setCsvOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-300 text-gray-800 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium"
+          >
+            <FileUp className="h-4 w-4" />
+            Importer CSV Whatnot
+          </button>
+          <button
+            onClick={() => { setEditId(null); setFormOpen(true); }}
+            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-sm font-medium"
+          >
+            <Plus className="h-4 w-4" />
+            Nouvel article Live
+          </button>
+        </div>
       </div>
 
       <div className="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-800">
@@ -258,6 +365,57 @@ export const LiveAuctionPage: React.FC<LiveAuctionPageProps> = ({ onView }) => {
             Aucun article en live enchères. Clique sur « Nouvel article Live » pour en créer un.
           </CardContent>
         </Card>
+      )}
+
+      {whatnotError && (
+        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          Ventes Whatnot indisponibles : {whatnotError}
+        </div>
+      )}
+
+      <WhatnotLivesPanel lives={lives} onFeeVatModeChange={changeFeeVatMode} saving={savingLive} />
+
+      {/* Section : ventes Whatnot à associer */}
+      {toMatch.length > 0 && (
+        <section className="mb-8">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+            <h4 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">À associer ({toMatch.length})</h4>
+            <span className="text-xs text-gray-500">ventes Whatnot sans sac : coût et bénéfice inconnus</span>
+          </div>
+          <Card>
+            <div className="divide-y divide-gray-100">
+              {toMatch.map((f) => (
+                <div key={f.sale_id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-gray-900">{f.title}</p>
+                    <p className="text-xs text-gray-500">
+                      {parisDate(f.sold_at)} · commande {f.order_ref ?? '—'}
+                      {f.match_issue === 'sku_inconnu' && ` · SKU « ${f.sku} » inconnu`}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-semibold text-gray-900">{euros(f.price_ttc_cents)}</p>
+                    <p className="text-xs text-gray-500">reste {euros(f.reste_avant_cout_cents)}</p>
+                  </div>
+                  <button
+                    onClick={() => setMatchSale(f)}
+                    className="flex items-center gap-1 px-3 py-1.5 text-sm text-white bg-indigo-600 rounded-lg hover:bg-indigo-700"
+                  >
+                    <Link2 className="h-4 w-4" /> Associer
+                  </button>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </section>
+      )}
+
+      {cancelledSales.length > 0 && (
+        <p className="mb-6 text-xs text-gray-500">
+          Annulée{cancelledSales.length > 1 ? 's' : ''} (hors totaux, aucun sac marqué vendu) :{' '}
+          {cancelledSales.map((f) => `${f.title} (${euros(f.price_ttc_cents)})${f.stock_check_needed ? ' — sac à vérifier' : ''}`).join(' · ')}
+        </p>
       )}
 
       {/* Section : à vendre */}
@@ -302,6 +460,25 @@ export const LiveAuctionPage: React.FC<LiveAuctionPageProps> = ({ onView }) => {
         }}
       />
 
+      <MatchSaleModal
+        api={api}
+        sale={matchSale}
+        onClose={() => setMatchSale(null)}
+        onLinked={(text) => {
+          setMatchSale(null);
+          setMessage({ ok: true, text });
+          fetchAuction();
+        }}
+      />
+
+      <WhatnotCsvImportModal
+        api={api}
+        isOpen={csvOpen}
+        initialText={previewCsvText}
+        onClose={() => setCsvOpen(false)}
+        onImported={onCsvImported}
+      />
+
       {/* Modale étiquette */}
       <Modal isOpen={Boolean(labelProduct)} onClose={() => setLabelProduct(null)} title="Étiquette produit">
         {labelProduct && (
@@ -332,6 +509,15 @@ export const LiveAuctionPage: React.FC<LiveAuctionPageProps> = ({ onView }) => {
                 Ce montant est enregistré comme prix de vente et comptabilisé dans le chiffre d'affaires.
               </p>
             </div>
+            {toMatch.length > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                <p className="flex items-center gap-1 font-medium"><AlertTriangle className="h-4 w-4" /> {toMatch.length} vente{toMatch.length > 1 ? 's' : ''} Whatnot attend{toMatch.length > 1 ? 'ent' : ''} d’être associée{toMatch.length > 1 ? 's' : ''}.</p>
+                <p className="mt-1 text-xs">
+                  Si ce sac a été vendu sur Whatnot, associe-le plutôt depuis « À associer » (prix et frais réels, sans double comptage).
+                  Ce bouton reste pour les ventes hors Whatnot.
+                </p>
+              </div>
+            )}
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => { setSellTarget(null); setSellPrice(''); }}
