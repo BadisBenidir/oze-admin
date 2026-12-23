@@ -92,6 +92,10 @@ Deno.serve(async (req: Request) => {
     // résiliation : consultables et téléchargeables depuis « Mon profil ».
     if (action === 'invoices') {
       if (!reseller.stripe_customer_id) return reply({ invoices: [] });
+      // Pas de facture téléchargeable sans statut juridique : elle doit porter
+      // l'identité légale du client (complétée par sync_billing ensuite).
+      const { data: legal } = await admin.from('profiles').select('legal_status').eq('id', user.id).maybeSingle();
+      const legalMissing = !legal?.legal_status;
       const invoices = [];
       for await (const inv of stripe.invoices.list({ customer: reseller.stripe_customer_id, limit: 100 })) {
         if (inv.status === 'draft' || inv.status === 'void') continue;
@@ -105,12 +109,12 @@ Deno.serve(async (req: Request) => {
           amount: (inv.status === 'paid' ? inv.amount_paid : inv.amount_due) / 100,
           currency: inv.currency,
           status: inv.status,
-          hosted_invoice_url: inv.hosted_invoice_url,
-          invoice_pdf: inv.invoice_pdf,
+          hosted_invoice_url: legalMissing ? null : inv.hosted_invoice_url,
+          invoice_pdf: legalMissing ? null : inv.invoice_pdf,
         });
         if (invoices.length >= 120) break;
       }
-      return reply({ invoices });
+      return reply({ invoices, legal_status_missing: legalMissing });
     }
 
     // Montant réellement prélevé à la prochaine échéance (remise / prix fixé

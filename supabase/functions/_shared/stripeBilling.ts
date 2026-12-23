@@ -56,7 +56,7 @@ export async function syncStripeBillingIdentity(
   const name = (isBusiness && profile.legal_entity_name?.trim()) || personName || undefined;
 
   const customFields: { name: string; value: string }[] = [];
-  if (isBusiness && profile.siret?.trim()) customFields.push({ name: 'SIRET', value: profile.siret.trim().slice(0, 140) });
+  if (isBusiness && profile.siret?.trim()) customFields.push({ name: companyIdLabel(profile.legal_country), value: profile.siret.trim().slice(0, 140) });
 
   await stripe.customers.update(customerId, {
     ...(name ? { name } : {}),
@@ -88,5 +88,51 @@ export async function syncStripeBillingIdentity(
       console.warn('[stripeBilling] TVA non ajoutée :', err instanceof Error ? err.message : err);
     }
   }
+  await completeIssuedInvoices(stripe, customerId, profile, name);
   return true;
+}
+
+/** Libellé de l'identifiant légal : SIRET en France, n° d'entreprise ailleurs (0326). */
+const companyIdLabel = (country: string | null) => {
+  const code = countryCode(country);
+  return !code || code === 'FR' ? 'SIRET' : "N° d'entreprise";
+};
+
+/**
+ * Factures déjà émises AVANT que le statut juridique soit rempli (ex. le
+ * premier mois, payé à l'inscription) : Stripe a figé le nom/l'adresse du
+ * moment, sans identité légale. Leurs champs personnalisés restent
+ * modifiables (pas les montants) : on y reporte dénomination, identifiant,
+ * TVA et adresse pour que le PDF porte les mentions du client.
+ * Au mieux : un refus de Stripe n'empêche jamais la synchronisation.
+ */
+async function completeIssuedInvoices(stripe: Stripe, customerId: string, profile: LegalProfile, name: string | undefined) {
+  const fields: { name: string; value: string }[] = [];
+  const isBusiness = profile.legal_status !== 'individual';
+  if (name) fields.push({ name: isBusiness ? 'Client' : 'Client (particulier)', value: name.slice(0, 140) });
+  if (isBusiness && profile.siret?.trim()) fields.push({ name: companyIdLabel(profile.legal_country), value: profile.siret.trim().slice(0, 140) });
+  const vat = profile.vat_number?.replace(/\s/g, '').toUpperCase();
+  if (isBusiness && vat) fields.push({ name: 'N° TVA intracom.', value: vat.slice(0, 140) });
+  if (profile.legal_address && profile.legal_city) {
+    const address = [profile.legal_address, [profile.legal_postal_code, profile.legal_city].filter(Boolean).join(' '), countryCode(profile.legal_country)]
+      .filter(Boolean)
+      .join(', ');
+    fields.push({ name: 'Adresse', value: address.slice(0, 140) });
+  }
+  if (!fields.length) return;
+  try {
+    for await (const inv of stripe.invoices.list({ customer: customerId, limit: 100 })) {
+      if (inv.status === 'draft' || inv.status === 'void') continue;
+      // Déjà émise avec l'identité légale (nom + adresse figés) : rien à compléter.
+      if (inv.customer_address?.line1 && inv.customer_name === name) continue;
+      if ((inv.custom_fields || []).some((f) => f.name === 'Client' || f.name === 'Client (particulier)')) continue;
+      try {
+        await stripe.invoices.update(inv.id, { custom_fields: fields.slice(0, 4) });
+      } catch (err) {
+        console.warn('[stripeBilling] facture ' + inv.id + ' non complétée :', err instanceof Error ? err.message : err);
+      }
+    }
+  } catch (err) {
+    console.warn('[stripeBilling] factures émises non parcourues :', err instanceof Error ? err.message : err);
+  }
 }
