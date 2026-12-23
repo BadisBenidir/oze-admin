@@ -186,7 +186,7 @@ const monthLabel = (iso: string) =>
   new Date(iso).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 
 /** Toutes les factures Stripe de l'abonnement (b2b-subscription, action "invoices"). */
-const InvoicesList: React.FC = () => {
+const InvoicesList: React.FC<{ legalStatusMissing: boolean }> = ({ legalStatusMissing }) => {
   const [invoices, setInvoices] = useState<SubscriptionInvoice[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -200,7 +200,8 @@ const InvoicesList: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+    // Rechargées une fois le statut juridique enregistré (liens débloqués).
+  }, [legalStatusMissing]);
 
   return (
     <div className="border-t border-gray-100 pt-4">
@@ -216,6 +217,12 @@ const InvoicesList: React.FC = () => {
       ) : invoices.length === 0 ? (
         <p className="text-sm text-gray-500">Aucune facture pour l'instant.</p>
       ) : (
+        <>
+        {legalStatusMissing && (
+          <p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            Complétez votre statut juridique ci-dessous pour télécharger vos factures : elles doivent porter vos informations légales.
+          </p>
+        )}
         <ul className="divide-y divide-gray-100 rounded-lg border border-gray-100">
           {invoices.map((inv) => (
             <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
@@ -231,7 +238,7 @@ const InvoicesList: React.FC = () => {
                 <span className="text-sm font-semibold tabular-nums text-gray-900">
                   {inv.amount.toLocaleString('fr-FR', { style: 'currency', currency: inv.currency.toUpperCase() })}
                 </span>
-                {inv.invoice_pdf && (
+                {!legalStatusMissing && inv.invoice_pdf && (
                   <a
                     href={inv.invoice_pdf}
                     target="_blank"
@@ -241,7 +248,7 @@ const InvoicesList: React.FC = () => {
                     <Download className="h-3.5 w-3.5" /> PDF
                   </a>
                 )}
-                {inv.hosted_invoice_url && (
+                {!legalStatusMissing && inv.hosted_invoice_url && (
                   <a
                     href={inv.hosted_invoice_url}
                     target="_blank"
@@ -256,6 +263,7 @@ const InvoicesList: React.FC = () => {
             </li>
           ))}
         </ul>
+        </>
       )}
     </div>
   );
@@ -304,7 +312,7 @@ export const SubscriptionSection: React.FC<{ profile: ResellerProfile }> = ({ pr
               Me réabonner
             </a>
           </div>
-          <InvoicesList />
+          <InvoicesList legalStatusMissing={!profile.legal_status} />
         </CardContent>
       </Card>
     );
@@ -489,7 +497,7 @@ export const SubscriptionSection: React.FC<{ profile: ResellerProfile }> = ({ pr
           )}
         </div>
 
-        <InvoicesList />
+        <InvoicesList legalStatusMissing={!profile.legal_status} />
       </CardContent>
     </Card>
   );
