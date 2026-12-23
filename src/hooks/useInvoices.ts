@@ -71,12 +71,22 @@ export const useOrderInvoiceBadges = (orderIds: string[]) => {
 };
 
 type MissionEmbed = { reference: string | null; title: string | null };
+/** Lignes figées d'une facture de pièces de sourcing (0325). */
 
-/** Ligne unique d'une facture d'avance de sourcing (même libellé que sur Qonto). */
+export type SourcingItemLine = { item_id?: string; title?: string; brand?: string | null; price?: number | string };
+/** Ligne unique d'une facture d'avance de sourcing (même libellé que sur Qonto),
+ * ou une ligne par pièce pour une facture de pièces (0325). */
 export const advanceInvoiceItems = (invoice: {
   total_amount: number | string;
   sourcing_mission?: MissionEmbed | MissionEmbed[] | null;
+  sourcing_item_lines?: SourcingItemLine[] | null;
 }): InvoiceLineItem[] => {
+  if (Array.isArray(invoice.sourcing_item_lines) && invoice.sourcing_item_lines.length > 0) {
+    return invoice.sourcing_item_lines.map((l) => {
+      const price = Number(l.price) || 0;
+      return { description: String(l.title || 'Pièce'), unitPrice: price, quantity: 1, lineTotal: price };
+    });
+  }
   const mission = Array.isArray(invoice.sourcing_mission) ? invoice.sourcing_mission[0] : invoice.sourcing_mission;
   const amount = Number(invoice.total_amount) || 0;
   return [{
@@ -172,7 +182,7 @@ export const useInvoices = () => {
       // sourcing (plusieurs depuis 0220, avance en plusieurs fois).
       const { data: rows, error: fetchError } = await supabase
         .from('invoices')
-        .select('id, invoice_number, issued_at, total_amount, vat_rate, legal_status, billing_details, pdf_url, kind, merged_into_invoice_id, rectifies_invoice_number, rectifies_invoice_date, rectification_reason, sourcing_mission:b2b_sourcing_missions(reference, title)')
+        .select('id, invoice_number, issued_at, total_amount, vat_rate, legal_status, billing_details, pdf_url, kind, merged_into_invoice_id, rectifies_invoice_number, rectifies_invoice_date, rectification_reason, sourcing_item_lines, sourcing_mission:b2b_sourcing_missions(reference, title)')
         .eq('order_id', order.id)
         .order('issued_at', { ascending: true });
       // Mention « Facture acquittée — paiement par … » : moyen RÉEL de la
@@ -308,6 +318,8 @@ export interface AdvanceInvoice {
   qontoEmitted: boolean;
   qontoInvoiceNumber: string | null;
   pdfUrl: string | null;
+  /** Facture de pièces (0325) : nombre de pièces ; null = facture d'avance. */
+  itemCount: number | null;
 }
 
 /**
@@ -362,7 +374,7 @@ export const useAdvanceInvoices = (missionId: string | null) => {
     }
     const { data } = await supabase
       .from('invoices')
-      .select('id, invoice_number, issued_at, total_amount, transmission_status, qonto_invoice_id, qonto_invoice_number, pdf_url')
+      .select('id, invoice_number, issued_at, total_amount, transmission_status, qonto_invoice_id, qonto_invoice_number, pdf_url, sourcing_item_lines')
       .eq('sourcing_mission_id', missionId)
       .eq('kind', 'advance')
       .order('issued_at', { ascending: true });
@@ -376,6 +388,7 @@ export const useAdvanceInvoices = (missionId: string | null) => {
         qontoEmitted: Boolean(d.qonto_invoice_id),
         qontoInvoiceNumber: d.qonto_invoice_number,
         pdfUrl: d.pdf_url,
+        itemCount: Array.isArray(d.sourcing_item_lines) && d.sourcing_item_lines.length > 0 ? d.sourcing_item_lines.length : null,
       }))
     );
   }, [missionId]);
@@ -388,7 +401,7 @@ export const useAdvanceInvoices = (missionId: string | null) => {
   const download = async (invoiceId: string) => {
     const { data } = await supabase
       .from('invoices')
-      .select('invoice_number, issued_at, total_amount, vat_rate, legal_status, billing_details, pdf_url, transmission_status, sourcing_mission:b2b_sourcing_missions(reference, title, created_at, paid_at)')
+      .select('invoice_number, issued_at, total_amount, vat_rate, legal_status, billing_details, pdf_url, transmission_status, sourcing_item_lines, sourcing_mission:b2b_sourcing_missions(reference, title, created_at, paid_at)')
       .eq('id', invoiceId)
       .maybeSingle();
     if (!data) return;
@@ -509,7 +522,7 @@ export const getOrderInvoiceForChat = async (orderId: string): Promise<ChatInvoi
       .maybeSingle(),
     supabase
       .from('invoices')
-      .select('id, invoice_number, issued_at, total_amount, vat_rate, legal_status, billing_details, pdf_url, kind, merged_into_invoice_id, sourcing_mission:b2b_sourcing_missions(reference, title)')
+      .select('id, invoice_number, issued_at, total_amount, vat_rate, legal_status, billing_details, pdf_url, kind, merged_into_invoice_id, sourcing_item_lines, sourcing_mission:b2b_sourcing_missions(reference, title)')
       .eq('order_id', orderId)
       .order('issued_at', { ascending: true }),
   ]);

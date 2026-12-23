@@ -203,13 +203,15 @@ Deno.serve(async (req: Request) => {
           // Une mission ne doit être suggérée que si aucune autre
           // transaction ne la référence déjà (évite un doublon si deux
           // avances ont exactement le même montant).
+          // limit(1) et non maybeSingle : une mission payée en plusieurs
+          // factures (0220/0325) a plusieurs virements rattachés.
           const { data: alreadyLinked } = await adminClient
             .from('bank_transactions')
             .select('id')
             .eq('matched_sourcing_mission_id', missionMatch.id)
-            .maybeSingle();
+            .limit(1);
 
-          if (!alreadyLinked) {
+          if (!alreadyLinked?.length) {
             await adminClient
               .from('bank_transactions')
               .update({
@@ -256,7 +258,7 @@ Deno.serve(async (req: Request) => {
     // dans Qonto) marque l'avance de la mission comme encaissée.
     const { data: openAdvances } = await adminClient
       .from('invoices')
-      .select('id, qonto_invoice_id, sourcing_mission_id, transmission_status')
+      .select('id, qonto_invoice_id, sourcing_mission_id, transmission_status, total_amount, invoice_number, qonto_invoice_number')
       .eq('kind', 'advance')
       .not('qonto_invoice_id', 'is', null)
       .not('transmission_status', 'in', '(paid,cancelled,canceled)');
@@ -307,6 +309,38 @@ Deno.serve(async (req: Request) => {
                 : {}),
             })
             .eq('id', inv.sourcing_mission_id);
+        }
+        // Rapprochement bancaire (0325) : le virement entrant du même montant,
+        // reçu autour du paiement et encore non rapproché, est rattaché à la
+        // mission — y compris pour une facture partielle ou de pièces, que la
+        // règle 2 (montant = avance totale) ne pouvait pas reconnaître.
+        try {
+          const paidAt = new Date(qontoInvoice?.paid_at || Date.now());
+          const { data: candidates } = await adminClient
+            .from('bank_transactions')
+            .select('id, settled_at')
+            .eq('side', 'credit')
+            .eq('amount', Number(inv.total_amount))
+            .eq('reconciliation_status', 'unmatched')
+            .is('matched_type', null)
+            .gte('settled_at', new Date(paidAt.getTime() - 10 * 86400000).toISOString())
+            .lte('settled_at', new Date(paidAt.getTime() + 3 * 86400000).toISOString());
+          const best = (candidates || []).sort(
+            (a, b) => Math.abs(new Date(a.settled_at).getTime() - paidAt.getTime()) - Math.abs(new Date(b.settled_at).getTime() - paidAt.getTime())
+          )[0];
+          if (best) {
+            await adminClient
+              .from('bank_transactions')
+              .update({
+                matched_type: 'sourcing_mission',
+                matched_sourcing_mission_id: inv.sourcing_mission_id,
+                reconciliation_status: 'matched',
+                note: `Facture ${inv.qonto_invoice_number || inv.invoice_number} payée (rapprochée sur Qonto)`,
+              })
+              .eq('id', best.id);
+          }
+        } catch (e) {
+          console.error('qonto-sync: rapprochement du virement de la facture', inv.invoice_number, e instanceof Error ? e.message : e);
         }
         advancesPaid += 1;
       }

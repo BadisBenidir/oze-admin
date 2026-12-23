@@ -17,6 +17,8 @@ const formatIban = (iban: string) => iban.replace(/(.{4})/g, '$1 ').trim();
 export interface AdvanceInvoiceEmailParams {
   to: string;
   firstName: string | null;
+  /** Facture de pièces (0325) : nombre de pièces facturées ; null = facture d'avance. */
+  itemCount?: number | null;
   missionTitle: string | null;
   missionReference: string | null;
   invoiceNumber: string;
@@ -34,6 +36,13 @@ export async function sendAdvanceInvoiceEmail(p: AdvanceInvoiceEmailParams): Pro
   if (!resendApiKey) return 'RESEND_API_KEY absent : email non envoyé';
 
   const due = longDate(p.dueDate);
+  const isItems = Boolean(p.itemCount && p.itemCount > 0);
+  const mission = `${p.missionTitle ? ` <strong>« ${esc(p.missionTitle)} »</strong>` : ''}${p.missionReference ? ` (réf. ${esc(p.missionReference)})` : ''}`;
+  const heading = isItems ? 'Votre facture' : "Votre facture d'avance";
+  const intro = isItems
+    ? `Voici la facture des ${p.itemCount} pièce${p.itemCount! > 1 ? 's' : ''} de votre sourcing sur mesure${mission}.`
+    : `Voici la facture de l'avance de votre sourcing sur mesure${mission}.
+        Nous lançons les recherches dès réception du règlement.`;
   const row = (label: string, value: string) =>
     `<tr><td style="padding:4px 12px 4px 0;color:#777;font-size:13px;white-space:nowrap;">${label}</td><td style="padding:4px 0;font-size:13px;color:#111;font-weight:600;">${value}</td></tr>`;
 
@@ -45,11 +54,10 @@ export async function sendAdvanceInvoiceEmail(p: AdvanceInvoiceEmailParams): Pro
       <img src="https://ozeparis.com/logov4.PNG" alt="OZË PARIS" width="140" style="height:auto;max-width:140px;display:inline-block;" />
     </div>
     <div style="padding:32px;">
-      <h1 style="font-size:20px;font-weight:600;margin:0 0 16px;">Votre facture d'avance</h1>
+      <h1 style="font-size:20px;font-weight:600;margin:0 0 16px;">${heading}</h1>
       <p style="font-size:14px;color:#555;margin:0 0 12px;line-height:1.5;">${p.firstName ? `Bonjour ${esc(p.firstName)},` : 'Bonjour,'}</p>
       <p style="font-size:14px;color:#555;margin:0 0 12px;line-height:1.5;">
-        Voici la facture de l'avance de votre sourcing sur mesure${p.missionTitle ? ` <strong>« ${esc(p.missionTitle)} »</strong>` : ''}${p.missionReference ? ` (réf. ${esc(p.missionReference)})` : ''}.
-        Nous lançons les recherches dès réception du règlement.
+        ${intro}
       </p>
       <div style="background:#f6f6f6;padding:16px 18px;margin:20px 0;">
         <table style="border-collapse:collapse;">
@@ -88,7 +96,7 @@ export async function sendAdvanceInvoiceEmail(p: AdvanceInvoiceEmailParams): Pro
       from: 'OZE PARIS <nepasrepondre@ozeparis.com>',
       to: [p.to],
       bcc: ['badis.ozeparis@gmail.com'],
-      subject: `Votre facture d'avance ${p.invoiceNumber} — OZË PARIS`,
+      subject: `${isItems ? 'Votre facture' : "Votre facture d'avance"} ${p.invoiceNumber} — OZË PARIS`,
       html,
     }),
   });

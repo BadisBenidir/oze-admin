@@ -53,6 +53,12 @@ const VAT_NOTE = 'TVA non applicable, article 293 B du Code Général des Impôt
 // (0.2 pour 20 %) ; il recalcule la TVA et le TTC.
 const qontoVatRate = (ratePct: number) => String(Math.round(ratePct * 100) / 10000);
 const unitHt = (ttc: number, ratePct: number) => (ratePct ? ttc / (1 + ratePct / 100) : ttc).toFixed(2);
+// Total TTC officiel d'une facture Qonto (client_invoice.total_amount.value),
+// null s'il est absent ou illisible.
+const qontoTotal = (invoice: { total_amount?: { value?: string | number } | null } | null | undefined): number | null => {
+  const v = Number(invoice?.total_amount?.value);
+  return Number.isFinite(v) && v > 0 ? v : null;
+};
 
 // Qonto exige un ISO 3166-1 alpha-2 STRICT (2 caractères) sur
 // billing_address.country_code — un 422 réel a confirmé qu'une valeur en
@@ -155,12 +161,22 @@ Deno.serve(async (req: Request) => {
 
     const { data: invoiceRow, error: invoiceFetchError } = await adminClient
       .from('invoices')
-      .select('id, invoice_number, legal_status, profile_id, qonto_invoice_id, pdf_url, kind, sourcing_mission_id, total_amount, issued_at, merged_into_invoice_id, vat_rate')
+      .select('id, invoice_number, legal_status, profile_id, qonto_invoice_id, pdf_url, kind, sourcing_mission_id, total_amount, issued_at, merged_into_invoice_id, vat_rate, sourcing_item_lines')
       .eq('id', targetInvoiceId)
       .single();
     if (invoiceFetchError || !invoiceRow) {
       return json({ error: invoiceFetchError?.message || 'Facture introuvable après génération' }, 400);
     }
+    // Facture des pièces choisies d'une mission (0325) : une ligne par pièce
+    // au lieu de la ligne unique « Avance — Sourcing sur mesure ».
+    const itemLines: { title: string; brand: string | null; price: number }[] | null =
+      invoiceRow.kind === 'advance' && Array.isArray(invoiceRow.sourcing_item_lines) && invoiceRow.sourcing_item_lines.length > 0
+        ? (invoiceRow.sourcing_item_lines as { title?: string; brand?: string | null; price?: number | string }[]).map((l) => ({
+            title: String(l.title || 'Pièce'),
+            brand: l.brand ?? null,
+            price: Number(l.price) || 0,
+          }))
+        : null;
 
     // Coordonnées du compte de règlement — la structure ci-dessous est
     // CONFIRMÉE par un appel réel réussi (201) contre l'API Qonto. IBAN
@@ -193,10 +209,12 @@ Deno.serve(async (req: Request) => {
       return sendAdvanceInvoiceEmail({
         to: member.email,
         firstName: member.first_name,
+        // Facture de pièces (0325) : « Votre facture », jamais « d'avance ».
+        itemCount: itemLines ? itemLines.length : null,
         missionTitle: mission?.title ?? null,
         missionReference: mission?.reference ?? null,
         invoiceNumber: qontoInvoice?.number || invoiceRow.invoice_number,
-        amount: Number(invoiceRow.total_amount),
+        amount: qontoTotal(qontoInvoice) ?? Number(invoiceRow.total_amount),
         dueDate: qontoInvoice?.due_date ?? null,
         invoiceUrl: qontoInvoice?.invoice_url ?? invoiceRow.pdf_url ?? null,
         ...settlement,
@@ -429,7 +447,16 @@ Deno.serve(async (req: Request) => {
       // Assurance transport et certificat Entrupy : inclus dans
       // orders.total_amount, donc facturés sur des lignes dédiées (sinon la
       // facture Qonto était inférieure au montant réellement payé).
-      items: advanceLine ? [{
+      items: itemLines ? itemLines.map((line) => {
+        const raw = line.title;
+        return {
+          // Qonto rejette (422) tout `title` de plus de 120 caractères.
+          title: raw.length > 120 ? raw.slice(0, 119) + '…' : raw,
+          quantity: '1',
+          unit_price: { value: unitHt(line.price, vatRatePct), currency: 'EUR' },
+          vat_rate: vatRate,
+        };
+      }) : advanceLine ? [{
         title: advanceLine.title,
         quantity: '1',
         unit_price: { value: unitHt(advanceLine.amount, vatRatePct), currency: 'EUR' },
@@ -526,6 +553,29 @@ Deno.serve(async (req: Request) => {
       else console.error('emit-qonto-invoice: mark_as_paid a échoué', paidRes.status, await paidRes.text());
     }
 
+    // Facture de pièces (0325) : Qonto recalcule la TVA ligne par ligne à
+    // partir des prix HT arrondis au centime ; si son total TTC officiel
+    // diffère de quelques centimes, c'est LUI qui fait foi (montant demandé
+    // au membre, rapproché du virement) — facture et budget de la mission
+    // alignés dessus pour que « payée » solde bien la mission.
+    const officialTotal = qontoTotal(qontoInvoice);
+    const totalDelta = officialTotal !== null ? Math.round((officialTotal - Number(invoiceRow.total_amount)) * 100) / 100 : 0;
+    const alignTotal = Boolean(itemLines) && officialTotal !== null && totalDelta !== 0 && Math.abs(totalDelta) < 1;
+    if (alignTotal) {
+      console.log('emit-qonto-invoice: total aligné sur Qonto', invoiceRow.invoice_number, invoiceRow.total_amount, '→', officialTotal);
+      const { data: m } = await adminClient
+        .from('b2b_sourcing_missions')
+        .select('advance_amount')
+        .eq('id', invoiceRow.sourcing_mission_id)
+        .maybeSingle();
+      if (m) {
+        await adminClient
+          .from('b2b_sourcing_missions')
+          .update({ advance_amount: Math.round((Number(m.advance_amount) + totalDelta) * 100) / 100 })
+          .eq('id', invoiceRow.sourcing_mission_id);
+      }
+    }
+
     const { error: updateError } = await adminClient
       .from('invoices')
       .update({
@@ -533,6 +583,7 @@ Deno.serve(async (req: Request) => {
         qonto_invoice_number: qontoInvoiceNumber || null,
         pdf_url: pdfUrl || null,
         transmission_status: transmissionStatus,
+        ...(alignTotal ? { total_amount: officialTotal } : {}),
       })
       .eq('id', invoiceRow.id);
     if (updateError) return json({ error: updateError.message }, 500);

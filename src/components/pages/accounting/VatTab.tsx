@@ -703,7 +703,7 @@ const downloadRectificationPdf = async (r: Rectification) => {
   const { data, error } = await supabase
     .from('invoices')
     .select(
-      'invoice_number, issued_at, total_amount, legal_status, billing_details, kind, ' +
+      'invoice_number, issued_at, total_amount, legal_status, billing_details, kind, sourcing_item_lines, ' +
         'order:orders!invoices_order_id_fkey(order_number, created_at, stripe_payment_intent_id, payment_method_effective, late_fee_amount, late_fee_days, order_items(product_snapshot, unit_price, quantity, line_total, status, cancelled_at, insured, insurance_cost, entrupy_requested, entrupy_cost)), ' +
         'sourcing_mission:b2b_sourcing_missions(reference, title)'
     )

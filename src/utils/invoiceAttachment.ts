@@ -20,11 +20,13 @@ export interface AttachableInvoice {
   transmission_status: string;
   profile: { first_name: string | null; last_name: string | null } | null;
   sourcing_mission: { reference: string | null; title: string | null } | null;
+  /** Facture de pièces de sourcing (0325). */
+  sourcing_item_lines?: { title?: string; price?: number | string }[] | null;
   order: { order_number: string } | null;
 }
 
 export const ATTACHABLE_INVOICE_SELECT =
-  'id, invoice_number, qonto_invoice_number, qonto_invoice_id, kind, total_amount, issued_at, order_id, sourcing_mission_id, vat_rate, ' +
+  'id, invoice_number, qonto_invoice_number, qonto_invoice_id, kind, total_amount, issued_at, order_id, sourcing_mission_id, vat_rate, sourcing_item_lines, ' +
   'legal_status, billing_details, service_label, transmission_status, profile:profiles(first_name, last_name), ' +
   'sourcing_mission:b2b_sourcing_missions(reference, title), order:orders!invoices_order_id_fkey(order_number)';
 
@@ -63,7 +65,7 @@ const renderAdminInvoicePdf = async (i: AttachableInvoice): Promise<Blob> => {
     paid: true,
     items:
       i.kind === 'advance'
-        ? advanceInvoiceItems({ total_amount: i.total_amount, sourcing_mission: i.sourcing_mission })
+        ? advanceInvoiceItems({ total_amount: i.total_amount, sourcing_mission: i.sourcing_mission, sourcing_item_lines: i.sourcing_item_lines })
         : [{ description: i.service_label || 'Prestation', unitPrice: Number(i.total_amount), quantity: 1, lineTotal: Number(i.total_amount) }],
   });
   return blob;

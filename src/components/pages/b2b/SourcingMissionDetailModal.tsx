@@ -261,6 +261,10 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
   const [shipMode, setShipMode] = useState(false);
   const [shipSelection, setShipSelection] = useState<Set<string>>(new Set());
   const [shipping, setShipping] = useState(false);
+  // Facture des pièces choisies (0325) — mission ouverte sans avance.
+  const [invoiceMode, setInvoiceMode] = useState(false);
+  const [invoiceSelection, setInvoiceSelection] = useState<Set<string>>(new Set());
+  const [invoicingItems, setInvoicingItems] = useState(false);
 
   if (!mission) return null;
 
@@ -311,6 +315,60 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
     if (orderLines[item.product_id]) return 'Déjà envoyée';
     if (!item.product?.received_at) return 'Pas encore reçue';
     return null;
+  };
+  // Facture de pièces (0325) : réservée aux missions ouvertes sans avance
+  // (avance de départ = budget - allonges = 0) ; ailleurs l'avance couvre les pièces.
+  const initialAdvance = mission.advance_amount - (Array.isArray(mission.budget_extensions) ? mission.budget_extensions.reduce((sum, ext) => sum + Number(ext.amount || 0), 0) : 0);
+  const canInvoiceItems = mission.status === 'active' && initialAdvance <= 0.005;
+  const invoiceById = new Map(advanceInvoices.map((inv) => [inv.id, inv]));
+  const itemInvoice = (item: SourcingItem) => {
+    const inv = item.invoice_id ? invoiceById.get(item.invoice_id) : undefined;
+    return inv && inv.transmissionStatus !== 'cancelled' ? inv : null;
+  };
+  const invoiceBlockReason = (item: SourcingItem): string | null => {
+    if (item.status === 'cancelled') return 'Pièce annulée';
+    const inv = itemInvoice(item);
+    if (inv) return `Déjà facturée (${inv.qontoInvoiceNumber || inv.invoiceNumber})`;
+    if (effectivePrice(item) == null) return 'Pas de prix revendeur';
+    return null;
+  };
+  const toggleInvoiceItem = (id: string) =>
+    setInvoiceSelection((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const invoiceSelectionTotal = items
+    .filter((i) => invoiceSelection.has(i.id))
+    .reduce((sum, i) => sum + (effectivePrice(i) ?? 0), 0);
+  const handleInvoiceItems = async () => {
+    const ids = [...invoiceSelection];
+    if (ids.length === 0) return;
+    if (!window.confirm(`Facturer ${ids.length} pièce${ids.length > 1 ? 's' : ''} pour ${invoiceSelectionTotal.toFixed(2)} € TTC ? La facture (une ligne par pièce) est émise sur Qonto et envoyée au membre par email. Elle passera « Payée » dès que son virement sera rapproché sur Qonto. Une facture finalisée ne peut plus être modifiée.`)) return;
+    setInvoicingItems(true);
+    const { data, error: rpcError } = await supabase.rpc('generate_items_invoice_for_mission', { p_mission_id: mission.id, p_item_ids: ids });
+    if (rpcError) {
+      setInvoicingItems(false);
+      alert(rpcError.message);
+      return;
+    }
+    const created = data as { invoice_id: string; invoice_number: string; amount: number; budget_extension: number };
+    const result = await emitAdvance({ invoiceId: created.invoice_id });
+    setInvoicingItems(false);
+    setInvoiceMode(false);
+    setInvoiceSelection(new Set());
+    await refreshItems();
+    onItemsChanged();
+    if (!result.success) {
+      alert(`Facture ${created.invoice_number} créée, mais son émission sur Qonto a échoué : ${result.error}\nTu peux la réémettre depuis « Factures » (bouton « Émettre sur Qonto »).`);
+      return;
+    }
+    if (result.email_error) {
+      alert(`Facture émise sur Qonto, mais l'email au membre n'est pas parti : ${result.email_error}`);
+      return;
+    }
+    setSuccessToast(`Facture de ${ids.length} pièce${ids.length > 1 ? 's' : ''} émise sur Qonto${result.qonto_invoice_number ? ` (n° ${result.qonto_invoice_number})` : ''} et envoyée au membre par email.`);
   };
   const toggleShipItem = (id: string) =>
     setShipSelection((prev) => {
@@ -614,7 +672,7 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-sm">
                       <FileText className="h-4 w-4 text-gray-400" />
-                      <span className="font-medium text-gray-900">Factures d'avance</span>
+                      <span className="font-medium text-gray-900">{advanceInvoices.some((i) => i.itemCount) ? 'Factures' : "Factures d'avance"}</span>
                     </div>
                     <p className="text-xs text-gray-500">
                       Facturé <strong className="text-gray-900">{invoiced.toFixed(2)} €</strong> / {mission.advance_amount.toFixed(2)} €
@@ -630,7 +688,11 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                       {advanceInvoices.map((inv, index) => (
                         <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                           <span className="flex flex-wrap items-center gap-2">
-                            <span className="text-gray-700">Avance n°{index + 1}</span>
+                            <span className="text-gray-700">
+                              {inv.itemCount
+                                ? `Pièces (${inv.itemCount})`
+                                : `Avance n°${advanceInvoices.slice(0, index + 1).filter((i) => !i.itemCount).length}`}
+                            </span>
                             <span className="text-gray-500">{inv.qontoInvoiceNumber || inv.invoiceNumber} · {inv.totalAmount.toFixed(2)} € · {new Date(inv.issuedAt).toLocaleDateString('fr-FR')}</span>
                             {inv.transmissionStatus === 'paid' ? (
                               <Badge variant="success">Payée</Badge>
@@ -968,7 +1030,20 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                   {shuffling ? 'Mélange...' : 'Mélanger'}
                 </button>
               )}
-              {mission.status === 'active' && !shipMode && (
+              {canInvoiceItems && !shipMode && !invoiceMode && (
+                <button
+                  onClick={() => {
+                    setInvoiceSelection(new Set());
+                    setInvoiceMode(true);
+                  }}
+                  title="Choisir des pièces et émettre leur facture sur Qonto (une ligne par pièce)"
+                  className="flex items-center gap-1.5 px-3 py-1.5 border border-emerald-300 bg-emerald-50 text-emerald-800 rounded-lg hover:bg-emerald-100 transition-colors text-xs font-medium"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Facturer des pièces
+                </button>
+              )}
+              {mission.status === 'active' && !shipMode && !invoiceMode && (
                 <button
                   onClick={() => {
                     setShipSelection(new Set());
@@ -1021,6 +1096,47 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
               </div>
             )}
 
+            {invoiceMode && (() => {
+              const selectable = activeItems.filter((i) => !invoiceBlockReason(i));
+              return (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-600 bg-emerald-50 px-3 py-2">
+                  <p className="text-xs text-gray-700">
+                    Coche les pièces à facturer (grisées : déjà facturées, annulées ou sans prix).{' '}
+                    <button
+                      type="button"
+                      onClick={() => setInvoiceSelection(new Set(selectable.map((i) => i.id)))}
+                      className="underline hover:text-gray-900"
+                    >
+                      Tout cocher ({selectable.length})
+                    </button>
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInvoiceMode(false);
+                        setInvoiceSelection(new Set());
+                      }}
+                      className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleInvoiceItems}
+                      disabled={invoicingItems || invoiceSelection.size === 0}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 disabled:opacity-40 text-xs font-medium"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      {invoicingItems
+                        ? 'Facturation...'
+                        : `Facturer ${invoiceSelection.size} pièce${invoiceSelection.size > 1 ? 's' : ''}${invoiceSelection.size ? ` (${invoiceSelectionTotal.toFixed(2)} €)` : ''}`}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
             {error && (
               <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-center space-x-2">
                 <AlertCircle className="h-4 w-4 text-red-600 flex-shrink-0" />
@@ -1058,9 +1174,10 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                     ) : (
                       items.map((item) => {
                         const photo = item.photos?.[0] || item.product?.images?.[item.product.main_image_index] || item.product?.images?.[0];
-                        const blockReason = shipMode ? shipBlockReason(item) : null;
+                        const blockReason = shipMode ? shipBlockReason(item) : invoiceMode ? invoiceBlockReason(item) : null;
+                        const billedBy = itemInvoice(item);
                         return (
-                          <tr key={item.id} className={`border-b border-gray-50 last:border-b-0 ${shipMode && blockReason ? 'opacity-40' : ''}`}>
+                          <tr key={item.id} className={`border-b border-gray-50 last:border-b-0 ${(shipMode || invoiceMode) && blockReason ? 'opacity-40' : ''}`}>
                             <td className="py-2.5 px-3">
                               <div className="flex items-center gap-2.5 min-w-0">
                                 {shipMode && (
@@ -1071,6 +1188,16 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                                     disabled={Boolean(blockReason)}
                                     title={blockReason || 'Envoyer cette pièce maintenant'}
                                     className="h-4 w-4 flex-shrink-0 rounded border-gray-300 text-gray-900 focus:ring-gray-900 disabled:cursor-not-allowed"
+                                  />
+                                )}
+                                {invoiceMode && (
+                                  <input
+                                    type="checkbox"
+                                    checked={invoiceSelection.has(item.id)}
+                                    onChange={() => toggleInvoiceItem(item.id)}
+                                    disabled={Boolean(blockReason)}
+                                    title={blockReason || 'Facturer cette pièce'}
+                                    className="h-4 w-4 flex-shrink-0 rounded border-gray-300 text-emerald-700 focus:ring-emerald-700 disabled:cursor-not-allowed"
                                   />
                                 )}
                                 <button
@@ -1122,7 +1249,14 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                                       </p>
                                     );
                                   })()}
-                                  {shipMode && blockReason && <p className="text-[11px] text-gray-500">{blockReason}</p>}
+                                  {billedBy && (
+                                    <p className={`text-[11px] flex items-center gap-1 ${billedBy.transmissionStatus === 'paid' ? 'text-emerald-700' : 'text-gray-600'}`}>
+                                      <FileText className="h-3 w-3" /> Facturée {billedBy.qontoInvoiceNumber || billedBy.invoiceNumber}
+                                      {' · '}
+                                      {billedBy.transmissionStatus === 'paid' ? 'payée' : billedBy.qontoEmitted ? 'en attente de paiement' : 'non émise'}
+                                    </p>
+                                  )}
+                                  {(shipMode || invoiceMode) && blockReason && <p className="text-[11px] text-gray-500">{blockReason}</p>}
                                   {!item.product_id && (
                                     <button
                                       type="button"

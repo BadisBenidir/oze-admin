@@ -17,6 +17,8 @@ export interface SourcingItem {
   custom_reseller_price: number | null;
   /** Prix revendeur figé à l'ajout de la pièce (voir 0322) — une allonge/nouvelle avance ne le recalcule pas. */
   locked_unit_price: number | null;
+  /** Facture de pièces qui facture cette pièce (0325) ; null = pas encore facturée. */
+  invoice_id?: string | null;
   status: 'sourced' | 'validated' | 'shipped' | 'cancelled';
   photos: string[];
   created_at: string;
