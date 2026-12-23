@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Menu, User, LogOut, ChevronDown, Building2, ShoppingBag, Wallet, Users, LifeBuoy } from 'lucide-react';
+import { Menu, User, LogOut, ChevronDown, Building2, ShoppingBag, Wallet, Users, LifeBuoy, FileText } from 'lucide-react';
 import { useResellerAuth } from '../../hooks/useResellerAuth';
 import { useMySavUnreadCount } from '../../hooks/useMySavTickets';
 import logo from '../landing/assets/logo_oze_paris_b2b.png';
@@ -14,6 +14,7 @@ interface ResellerHeaderProps {
 const ACCOUNT_LINKS = [
   { id: 'profile', label: 'Mon profil', icon: User },
   { id: 'my-orders', label: 'Mes commandes', icon: ShoppingBag },
+  { id: 'my-invoices', label: 'Mes factures', icon: FileText },
   { id: 'my-requests', label: 'Mes demandes', icon: LifeBuoy },
   { id: 'wallet', label: 'Mon Portefeuille', icon: Wallet },
 ];

@@ -1,4 +1,4 @@
-import { Bot, Gavel, LayoutGrid, LifeBuoy, Zap, PackageSearch, ShoppingBag, TrendingUp, User, Users, Wallet } from 'lucide-react';
+import { Bot, FileText, Gavel, LayoutGrid, LifeBuoy, Zap, PackageSearch, ShoppingBag, TrendingUp, User, Users, Wallet } from 'lucide-react';
 import { MenuItem } from '../types';
 
 export const resellerNavigationItems: MenuItem[] = [
@@ -16,6 +16,8 @@ export const resellerNavigationItems: MenuItem[] = [
   { id: 'sourcing', label: 'Sourcing sur mesure', icon: PackageSearch, path: '/sourcing-sur-mesure' },
   { id: 'auctions', label: 'Enchères', icon: Gavel, path: '/encheres' },
   { id: 'market-results', label: 'Résultats de ventes', icon: TrendingUp, path: '/ventes' },
+  // Factures (commandes, avances et pièces du sourcing) et avoirs du membre.
+  { id: 'my-invoices', label: 'Mes factures', icon: FileText, path: '/mes-factures', hidden: true },
   { id: 'wallet', label: 'Mon Portefeuille', icon: Wallet, path: '/portefeuille', hidden: true },
   { id: 'profile', label: 'Mon profil', icon: User, path: '/mon-profil', hidden: true },
   // SAV (0263) : demandes d'assistance — détail sur /mes-demandes/SAV-AAAA-NNNN

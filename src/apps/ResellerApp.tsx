@@ -15,6 +15,7 @@ import { Catalog } from '../components/pages/reseller/Catalog';
 import { ProductPage } from '../components/pages/reseller/ProductPage';
 import { CartPage } from '../components/pages/reseller/CartPage';
 import { MyOrders } from '../components/pages/reseller/MyOrders';
+import { MyInvoices } from '../components/pages/reseller/MyInvoices';
 import { SourcingSurMesure } from '../components/pages/reseller/SourcingSurMesure';
 import { ResellerProfile } from '../components/pages/reseller/ResellerProfile';
 import { Team } from '../components/pages/reseller/Team';
@@ -61,6 +62,7 @@ const TAB_TITLES: Record<string, string> = {
   catalog: 'Catalogue B2B | OZË Paris',
   'instant-buy': 'Achat Immédiat | OZË Paris',
   'my-orders': 'Mes Commandes | OZË Paris',
+  'my-invoices': 'Mes factures | OZË Paris',
   sourcing: 'Sourcing sur mesure | OZË Paris',
   auctions: 'Enchères B2B | OZË Paris',
   'market-results': 'Résultats de ventes | OZË Paris',
@@ -266,7 +268,7 @@ function ResellerApp() {
     }
 
     // Abonnement résilié par OZË (0237) : espace en consultation seule.
-    if (readOnly && (isCartRoute || !['my-orders', 'shipments', 'profile', 'team', 'wallet', 'my-requests', 'assistance'].includes(currentTab))) {
+    if (readOnly && (isCartRoute || !['my-orders', 'my-invoices', 'shipments', 'profile', 'team', 'wallet', 'my-requests', 'assistance'].includes(currentTab))) {
       return profile?.subscription_ended ? (
         <SubscriptionEndedScreen onGoToOrders={() => navigateTo('my-orders')} />
       ) : (
@@ -284,6 +286,8 @@ function ResellerApp() {
         return <MyOrders onOpenProduct={openProduct} onWalletChanged={wallet.refresh} onGoToProfile={() => navigateTo('profile')} />;
       // Pass Drops (abonnés, 0167) : onglets visibles et cliquables, mais
       // remplacés par l'écran de passage au Pass Revendeur.
+      case 'my-invoices':
+        return <MyInvoices onGoToProfile={() => navigateTo('profile')} />;
       case 'sourcing':
         return isDropsPlan ? <PlanLockedScreen feature="sourcing" community={profile?.community_drops} currentAmount={profile?.subscription_amount} /> : <SourcingSurMesure />;
       case 'auctions':
