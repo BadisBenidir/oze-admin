@@ -945,7 +945,9 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                   className="flex items-center gap-1.5 px-3 py-1.5 border border-gray-300 text-gray-800 rounded-lg hover:bg-gray-50 transition-colors text-xs font-medium disabled:opacity-50"
                 >
                   <Crop className="h-3.5 w-3.5" />
-                  {cropProgress !== null ? `Recadrage ${cropProgress}...` : 'Recadrer photos'}
+                  {cropProgress !== null
+                    ? `Recadrage ${cropProgress}...`
+                    : `Recadrer photos (${activeItems.filter((i) => (i.photos || []).some((u) => !isAlreadyCropped(u))).length} pièce${activeItems.filter((i) => (i.photos || []).some((u) => !isAlreadyCropped(u))).length > 1 ? 's' : ''})`}
                 </button>
               )}
               {items.length > 1 && !shipMode && (
@@ -1105,6 +1107,18 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
                                       <p className="text-[11px] text-gray-400" title="Date d'ajout de la pièce dans le sourcing">
                                         Ajoutée le {added.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' })} à {added.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
                                         {' · '}{days <= 0 ? "aujourd'hui" : days === 1 ? 'hier' : `il y a ${days} j`}
+                                      </p>
+                                    );
+                                  })()}
+                                  {(item.photos || []).length > 0 && (() => {
+                                    // État du recadrage Aucnet : le bouton « Recadrer photos » ne traite que les photos pas encore recadrées.
+                                    const photos = item.photos || [];
+                                    const done = photos.filter((u) => isAlreadyCropped(u)).length;
+                                    return done === photos.length ? (
+                                      <p className="text-[11px] text-green-700 flex items-center gap-1"><Crop className="h-3 w-3" /> Photos recadrées</p>
+                                    ) : (
+                                      <p className="text-[11px] text-amber-700 flex items-center gap-1">
+                                        <Crop className="h-3 w-3" /> {done === 0 ? 'Photos à recadrer' : `${photos.length - done} photo${photos.length - done > 1 ? 's' : ''} à recadrer`}
                                       </p>
                                     );
                                   })()}
