@@ -191,7 +191,7 @@ const drawInvoicePage = (doc: JsPDFType, data: InvoiceData): void => {
     if (b.name) clientLines.push(b.name);
   } else {
     if (b.entity_name) clientLines.push(b.legal_form ? `${b.entity_name} (${b.legal_form})` : b.entity_name);
-    if (b.siret) clientLines.push(`SIRET : ${b.siret}`);
+    if (b.siret) clientLines.push(`${b.country && b.country !== 'FR' ? "N° d'entreprise" : 'SIRET'} : ${b.siret}`);
     if (b.vat_number) clientLines.push(`N° TVA intracommunautaire : ${b.vat_number}`);
   }
   if (b.address) clientLines.push(b.address);

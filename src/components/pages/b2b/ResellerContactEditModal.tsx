@@ -230,8 +230,8 @@ export const ResellerContactEditModal: React.FC<ResellerContactEditModalProps> =
                 <input
                   type="text"
                   value={siret}
-                  onChange={(e) => setSiret(e.target.value.replace(/\D/g, '').slice(0, 14))}
-                  placeholder="SIRET (14 chiffres)"
+                  onChange={(e) => setSiret(e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 20))}
+                  placeholder="SIRET (14 chiffres) ou n° d'entreprise étranger"
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-gray-900 focus:border-transparent"
                 />
                 <input

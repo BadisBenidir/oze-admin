@@ -401,6 +401,18 @@ const SIRET_REGEX = /^[0-9]{14}$/;
 // exigé par Factur-X/PDP dès lors qu'il est renseigné (facultatif en
 // franchise en base, art. 293 B du CGI, voir config/legal.ts).
 const VAT_REGEX = /^FR[0-9A-Z]{11}$/;
+// Pro immatriculé hors de France (0326) : n° d'entreprise du pays (BCE en
+// Belgique, IDE en Suisse…) au lieu du SIRET, TVA au format européen.
+const FOREIGN_ID_REGEX = /^[0-9A-Z]{4,20}$/;
+const EU_VAT_REGEX = /^[A-Z]{2}[0-9A-Z]{8,12}$/;
+const cleanId = (v: string) => v.toUpperCase().replace(/[\s.\-]/g, '');
+const COMPANY_ID_HINT: Record<string, { label: string; placeholder: string; vat: string }> = {
+  BE: { label: "N° d'entreprise (BCE)", placeholder: '0123456789', vat: 'BE0123456789' },
+  CH: { label: "N° d'entreprise (IDE)", placeholder: 'CHE123456789', vat: 'CHE123456789' },
+  LU: { label: 'N° RCS', placeholder: 'B123456', vat: 'LU12345678' },
+  MC: { label: 'N° RCI', placeholder: '12S12345', vat: 'FR12345678901' },
+  ES: { label: 'NIF / CIF', placeholder: 'B12345678', vat: 'ESB12345678' },
+};
 // Pays en ISO 3166-1 alpha-2 (exigé par Factur-X/PDP) plutôt qu'en toutes
 // lettres — n'affecte que la nouvelle saisie, voir country_name_to_iso
 // (0117) pour la normalisation des valeurs déjà enregistrées en toutes
@@ -411,6 +423,7 @@ const LEGAL_COUNTRIES = [
   { code: 'CH', label: 'Suisse' },
   { code: 'LU', label: 'Luxembourg' },
   { code: 'MC', label: 'Monaco' },
+  { code: 'ES', label: 'Espagne' },
 ];
 
 interface LegalStatusSectionProps {
@@ -445,6 +458,10 @@ const LegalStatusSection: React.FC<LegalStatusSectionProps> = ({ profile, update
   }, [profile]);
 
   const isPro = legalStatus === 'sole_proprietorship' || legalStatus === 'company';
+  const isForeign = country !== 'FR';
+  const idHint = COMPANY_ID_HINT[country] || { label: "N° d'entreprise", placeholder: "N° d'immatriculation", vat: 'BE0123456789' };
+  const idValid = isForeign ? FOREIGN_ID_REGEX.test(cleanId(siret)) : SIRET_REGEX.test(siret.trim());
+  const vatValid = !vatNumber.trim() || (isForeign ? EU_VAT_REGEX.test(cleanId(vatNumber)) : VAT_REGEX.test(vatNumber.trim().toUpperCase()));
   // Dénomination de l'EI toujours dérivée de l'identité civile déjà connue
   // du profil (jamais une saisie libre) — voir set_reseller_legal_info (0117)
   // qui recalcule et impose la même valeur côté serveur.
@@ -464,16 +481,16 @@ const LegalStatusSection: React.FC<LegalStatusSectionProps> = ({ profile, update
         setError('La dénomination sociale est obligatoire pour une société');
         return;
       }
-      if (!SIRET_REGEX.test(siret.trim())) {
-        setError('Le numéro SIRET doit comporter exactement 14 chiffres');
+      if (!idValid) {
+        setError(isForeign ? "Le numéro d'entreprise doit comporter entre 4 et 20 chiffres ou lettres" : 'Le numéro SIRET doit comporter exactement 14 chiffres');
         return;
       }
       if (legalStatus === 'company' && !legalForm) {
         setError('La forme juridique est obligatoire pour une société');
         return;
       }
-      if (vatNumber.trim() && !VAT_REGEX.test(vatNumber.trim().toUpperCase())) {
-        setError('Le numéro de TVA intracommunautaire doit être au format FR suivi de 11 caractères (ex: FR12345678901)');
+      if (!vatValid) {
+        setError(isForeign ? `Le numéro de TVA intracommunautaire doit commencer par le code pays (ex: ${idHint.vat})` : 'Le numéro de TVA intracommunautaire doit être au format FR suivi de 11 caractères (ex: FR12345678901)');
         return;
       }
       if (!address.trim() || !postalCode.trim() || !city.trim()) {
@@ -524,7 +541,7 @@ const LegalStatusSection: React.FC<LegalStatusSectionProps> = ({ profile, update
                   {profile.legal_form && (
                     <p>Forme juridique : <span className="text-gray-900">{profile.legal_form}</span></p>
                   )}
-                  {profile.siret && <p>SIRET : <span className="text-gray-900 font-mono">{profile.siret}</span></p>}
+                  {profile.siret && <p>{profile.legal_country && profile.legal_country !== 'FR' ? "N° d'entreprise" : 'SIRET'} : <span className="text-gray-900 font-mono">{profile.siret}</span></p>}
                   {profile.vat_number && <p>N° TVA : <span className="text-gray-900 font-mono">{profile.vat_number}</span></p>}
                   {profile.legal_address && (
                     <p>
@@ -621,18 +638,36 @@ const LegalStatusSection: React.FC<LegalStatusSectionProps> = ({ profile, update
                 </div>
               )}
 
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Pays d'immatriculation</label>
+                <select
+                  value={country}
+                  onChange={(e) => {
+                    setCountry(e.target.value);
+                    setSiret('');
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent text-sm bg-white"
+                >
+                  {LEGAL_COUNTRIES.map((c) => (
+                    <option key={c.code} value={c.code}>{c.label}</option>
+                  ))}
+                </select>
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">SIRET</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{isForeign ? idHint.label : 'SIRET'}</label>
                   <input
                     type="text"
                     value={siret}
-                    onChange={(e) => setSiret(e.target.value.replace(/\D/g, '').slice(0, 14))}
-                    inputMode="numeric"
+                    onChange={(e) => setSiret(isForeign ? cleanId(e.target.value).slice(0, 20) : e.target.value.replace(/\D/g, '').slice(0, 14))}
+                    inputMode={isForeign ? 'text' : 'numeric'}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent text-sm font-mono"
-                    placeholder="14 chiffres"
+                    placeholder={isForeign ? idHint.placeholder : '14 chiffres'}
                   />
-                  {siret && !SIRET_REGEX.test(siret) && <p className="text-xs text-red-600 mt-1">{siret.length}/14 chiffres</p>}
+                  {siret && !idValid && (
+                    <p className="text-xs text-red-600 mt-1">{isForeign ? 'Entre 4 et 20 chiffres ou lettres' : `${siret.length}/14 chiffres`}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -643,10 +678,10 @@ const LegalStatusSection: React.FC<LegalStatusSectionProps> = ({ profile, update
                     value={vatNumber}
                     onChange={(e) => setVatNumber(e.target.value.toUpperCase())}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent text-sm font-mono"
-                    placeholder="FR12345678901"
+                    placeholder={isForeign ? idHint.vat : 'FR12345678901'}
                   />
-                  {vatNumber.trim() && !VAT_REGEX.test(vatNumber.trim()) ? (
-                    <p className="text-xs text-red-600 mt-1">Format attendu : FR suivi de 11 caractères</p>
+                  {!vatValid ? (
+                    <p className="text-xs text-red-600 mt-1">{isForeign ? `Format attendu : code pays puis numéro (ex: ${idHint.vat})` : 'Format attendu : FR suivi de 11 caractères'}</p>
                   ) : (
                     <p className="text-xs text-gray-500 mt-1">Laisser vide en cas de franchise en base de TVA.</p>
                   )}
@@ -681,15 +716,6 @@ const LegalStatusSection: React.FC<LegalStatusSectionProps> = ({ profile, update
                       placeholder="Ville"
                     />
                   </div>
-                  <select
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-gray-900 focus:border-transparent text-sm bg-white"
-                  >
-                    {LEGAL_COUNTRIES.map((c) => (
-                      <option key={c.code} value={c.code}>{c.label}</option>
-                    ))}
-                  </select>
                 </div>
               </div>
             </div>
