@@ -339,9 +339,6 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
       else next.add(id);
       return next;
     });
-  const invoiceSelectionTotal = items
-    .filter((i) => invoiceSelection.has(i.id))
-    .reduce((sum, i) => sum + (effectivePrice(i) ?? 0), 0);
   const handleInvoiceItems = async () => {
     const ids = [...invoiceSelection];
     if (ids.length === 0) return;
@@ -410,6 +407,10 @@ export const SourcingMissionDetailModal: React.FC<SourcingMissionDetailModalProp
   // au barème actuel (pièce antérieure à la migration).
   const autoPrice = (item: SourcingItem): number | null => item.locked_unit_price ?? computeUnitPrice(item.cost_price);
   const effectivePrice = (item: SourcingItem): number | null => item.custom_reseller_price ?? autoPrice(item);
+  // Après effectivePrice (const) : calculé pendant le rendu, sinon erreur « before initialization ».
+  const invoiceSelectionTotal = items
+    .filter((i) => invoiceSelection.has(i.id))
+    .reduce((sum, i) => sum + (effectivePrice(i) ?? 0), 0);
   const pricedItems = activeItems.filter((item) => effectivePrice(item) != null);
   const totalBilled = pricedItems.reduce((sum, item) => sum + (effectivePrice(item) as number), 0);
   // Tant qu'aucune pièce n'a de prix connu (mission toute neuve), retombe
