@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, ImageOff, Gavel, Trophy, TrendingDown, ChevronUp, ChevronDown, Lock } from 'lucide-react';
 import { Card } from '../../ui/Card';
 import { Badge } from '../../ui/Badge';
@@ -11,6 +11,7 @@ import { AuctionItemDetailModal } from './AuctionItemDetailModal';
 import { ScheduleAnnouncement } from './ScheduleAnnouncement';
 import { AuctionPaymentsDue } from './AuctionPaymentsDue';
 import { AvailableForDeliveryBadge } from './AvailableForDeliveryBadge';
+import { AuctionsTeaserBanner } from './Subscription';
 
 const EUR = (n: number) => (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 
@@ -35,6 +36,9 @@ interface ItemCardProps {
    * toute façon côté serveur, ce n'est qu'un confort d'affichage ici. */
   isPreview: boolean;
   sessionStartsAt: string | null;
+  /** Abonné Pass Drops : lot visible (1re photo, prix en direct) mais pas
+   * d'enchère ni de fiche détail. */
+  isTeaser?: boolean;
   onOpen: () => void;
   onBid: (maxAmount: number, exact?: boolean) => Promise<{ success: boolean; error?: string; warning?: string }>;
 }
@@ -44,13 +48,25 @@ interface ItemCardProps {
  * la propagation du clic pour ne pas déclencher onOpen en même temps.
  * Enchère automatique (proxy bidding, 0108) : le champ libre fixe un
  * plafond, pas une mise ponctuelle — le système surenchérit seul jusque-là. */
-const ItemCard: React.FC<ItemCardProps> = ({ item, isWinning, isOutbid, myMax, canBid, isDiscovery, isRestricted, isPreview, sessionStartsAt, onOpen, onBid }) => {
+const ItemCard: React.FC<ItemCardProps> = ({ item, isWinning, isOutbid, myMax, canBid, isDiscovery, isRestricted, isPreview, sessionStartsAt, isTeaser = false, onOpen, onBid }) => {
   const [customAmount, setCustomAmount] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
   const ended = new Date(item.ends_at).getTime() <= Date.now() || item.status !== 'active';
   const nextMinBid = item.current_price + item.min_increment;
+  // Prix qui vient de monter (mise à jour temps réel) : surbrillance 2 s.
+  const prevPrice = useRef(item.current_price);
+  const [priceJustRose, setPriceJustRose] = useState(false);
+  useEffect(() => {
+    if (item.current_price > prevPrice.current) {
+      setPriceJustRose(true);
+      const t = setTimeout(() => setPriceJustRose(false), 2000);
+      prevPrice.current = item.current_price;
+      return () => clearTimeout(t);
+    }
+    prevPrice.current = item.current_price;
+  }, [item.current_price]);
 
   const submitBid = async (maxAmount: number, exact = false) => {
     if (submitting || ended) return;
@@ -89,7 +105,7 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, isWinning, isOutbid, myMax, c
     <Card
       hover
       onClick={onOpen}
-      className={`overflow-hidden flex flex-col cursor-pointer ${isWinning ? 'ring-2 ring-green-500 border-green-500' : ''}`}
+      className={`overflow-hidden flex flex-col ${isTeaser ? '' : 'cursor-pointer '}${isWinning ? 'ring-2 ring-green-500 border-green-500' : ''}`}
     >
       <div className="relative aspect-square bg-white flex items-center justify-center overflow-hidden">
         {item.images?.[0] ? (
@@ -114,7 +130,14 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, isWinning, isOutbid, myMax, c
         <div className="flex items-start justify-between gap-1.5 mt-2 sm:mt-3">
           <div className="min-w-0">
             <p className="text-[10px] sm:text-xs text-gray-400">Prix actuel</p>
-            <p className="text-sm sm:text-lg font-bold text-gray-900 truncate">{EUR(item.current_price)}</p>
+            <p
+              className={`text-sm sm:text-lg font-bold truncate rounded transition-colors duration-700 ${priceJustRose ? 'text-green-600 bg-green-50' : 'text-gray-900'}`}
+            >
+              {EUR(item.current_price)}
+            </p>
+            {isTeaser && item.current_price > item.start_price && (
+              <p className="text-[10px] sm:text-xs text-gray-400 truncate">Départ : {EUR(item.start_price)}</p>
+            )}
           </div>
           <div className="text-right flex-shrink-0">
             {isPreview ? (
@@ -163,6 +186,13 @@ const ItemCard: React.FC<ItemCardProps> = ({ item, isWinning, isOutbid, myMax, c
         ) : ended ? (
           <div className="mt-auto pt-2 sm:pt-3">
             <Badge variant="default">Terminée</Badge>
+          </div>
+        ) : isTeaser ? (
+          <div className="mt-auto pt-2 sm:pt-3">
+            <p className="flex items-center gap-1.5 text-[10px] sm:text-xs text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-2 sm:px-2.5 py-1.5 sm:py-2">
+              <Lock className="h-3 w-3 sm:h-3.5 sm:w-3.5 flex-shrink-0" />
+              <span>Enchères réservées au Pass Revendeur</span>
+            </p>
           </div>
         ) : !canBid ? (
           <div className="mt-auto pt-2 sm:pt-3" onClick={(e) => e.stopPropagation()}>
@@ -279,7 +309,10 @@ const lotsRevealAt = (startsAt: string): Date => {
   return d;
 };
 
-export const Auctions: React.FC = () => {
+/** `teaser` : abonné Pass Drops sans accès enchères — lots et prix visibles
+ * en direct, 1re photo seulement, aucune enchère (refusée côté serveur de
+ * toute façon, triggers de 0167). */
+export const Auctions: React.FC<{ teaser?: { community?: boolean; currentAmount?: number | null } }> = ({ teaser }) => {
   const { profile, acceptTerms } = useResellerAuth();
   const { session, items, myBidItemIds, myMaxAmounts, loading, error, placeAutoBid } = useAuctionItems(true, profile?.id);
   // Lots que l'on mène en tête, puis ceux où l'on a été surenchéri, puis le
@@ -306,7 +339,8 @@ export const Auctions: React.FC = () => {
   const legalStatusMissing = !profile?.legal_status;
   const termsMissing = !legalStatusMissing && !profile?.terms_accepted_at;
   const isDiscovery = profile?.reseller_status === 'discovery';
-  const canBid = !isDiscovery && !hasOverduePayment && Boolean(profile?.legal_status) && Boolean(profile?.terms_accepted_at);
+  const isTeaser = Boolean(teaser);
+  const canBid = !isTeaser && !isDiscovery && !hasOverduePayment && Boolean(profile?.legal_status) && Boolean(profile?.terms_accepted_at);
 
   // Session à venir : seul le bandeau d'annonce est visible ; la grille des
   // lots n'apparaît que la veille de l'ouverture à 20h (heure locale).
@@ -328,14 +362,16 @@ export const Auctions: React.FC = () => {
 
   return (
     <div className="p-4 md:p-6">
-      {hasOverduePayment && (
+      {teaser && <AuctionsTeaserBanner community={teaser.community} currentAmount={teaser.currentAmount} />}
+
+      {!isTeaser && hasOverduePayment && (
         <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
           <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
           <p className="text-sm text-red-700">{OVERDUE_RESTRICTION_MESSAGE}</p>
         </div>
       )}
 
-      <AuctionPaymentsDue payments={pendingPayments} walletBalance={walletBalance} onPay={handlePayAuction} />
+      {!isTeaser && <AuctionPaymentsDue payments={pendingPayments} walletBalance={walletBalance} onPay={handlePayAuction} />}
 
       <div className="mb-6">
         <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
@@ -375,7 +411,7 @@ export const Auctions: React.FC = () => {
         </div>
       )}
 
-      {legalStatusMissing && (
+      {!isTeaser && legalStatusMissing && (
         <div className="mb-6 bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-center gap-3">
           <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0" />
           <p className="text-sm text-amber-800">
@@ -384,7 +420,7 @@ export const Auctions: React.FC = () => {
         </div>
       )}
 
-      {termsMissing && (
+      {!isTeaser && termsMissing && (
         <div className="mb-6 bg-amber-50 border border-amber-200 rounded-lg p-4 space-y-3">
           <p className="text-sm text-amber-800">
             Acceptez les Conditions Générales de Vente applicables aux enchères pour pouvoir participer.
@@ -453,7 +489,11 @@ export const Auctions: React.FC = () => {
               isRestricted={hasOverduePayment}
               isPreview={session?.status === 'upcoming'}
               sessionStartsAt={session?.starts_at ?? null}
-              onOpen={() => setViewingItemId(item.id)}
+              isTeaser={isTeaser}
+              onOpen={() => {
+                if (isTeaser) window.scrollTo({ top: 0, behavior: 'smooth' });
+                else setViewingItemId(item.id);
+              }}
               onBid={(maxAmount, exact) => placeAutoBid(item.id, maxAmount, exact)}
             />
           ))}

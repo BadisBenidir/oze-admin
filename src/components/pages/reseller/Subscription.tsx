@@ -125,6 +125,33 @@ const UpgradeButton: React.FC<{ className?: string; current?: CurrentSub }> = ({
   );
 };
 
+/** Bandeau en tête de la page Enchères pour un abonné Pass Drops : les lots
+ * et les prix sont visibles en direct (lecture seule), les enchères restent
+ * réservées au Pass Revendeur (refusées côté serveur, triggers de 0167). */
+export const AuctionsTeaserBanner: React.FC<{ community?: boolean; currentAmount?: number | null }> = ({ community, currentAmount = null }) => (
+  <div className="mb-6 rounded-lg border border-gray-900 bg-gray-900 p-4 text-white sm:p-5">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-white/10">
+          <Gavel className="h-5 w-5" />
+        </span>
+        <div>
+          <p className="text-sm font-semibold">Les enchères ne sont pas incluses dans votre Pass Drops</p>
+          <p className="mt-0.5 text-sm text-gray-300">
+            Suivez les lots et les prix en direct. Pour enchérir, sur des lots dès 0 €,{' '}
+            {community ? 'passez à l\'abonnement complet de votre communauté.' : 'passez au Pass Revendeur.'}
+          </p>
+        </div>
+      </div>
+      {!community && (
+        <div className="flex-shrink-0 [&>button]:bg-white [&>button]:text-gray-900 [&>button:hover]:bg-gray-100 [&>div]:text-gray-900">
+          <UpgradeButton current={{ plan: 'drops', amount: currentAmount }} />
+        </div>
+      )}
+    </div>
+  </div>
+);
+
 /** Écran affiché à la place des Enchères / du Sourcing pour un abonné Pass Drops. */
 /** `community` : membre de communauté passé au Pass Drops (0216) — pas de
  * passage au Pass Revendeur du Club depuis cet écran. */

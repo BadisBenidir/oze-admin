@@ -291,7 +291,13 @@ function ResellerApp() {
       case 'sourcing':
         return isDropsPlan ? <PlanLockedScreen feature="sourcing" community={profile?.community_drops} currentAmount={profile?.subscription_amount} /> : <SourcingSurMesure />;
       case 'auctions':
-        return isDropsPlan && !auctionsUnlocked ? <PlanLockedScreen feature="auctions" community={profile?.community_drops} currentAmount={profile?.subscription_amount} /> : <Auctions />;
+        // Pass Drops : lots et prix visibles en direct (lecture seule) pour donner
+        // envie, les enchères restent réservées au Pass Revendeur.
+        return isDropsPlan && !auctionsUnlocked ? (
+          <Auctions teaser={{ community: profile?.community_drops, currentAmount: profile?.subscription_amount }} />
+        ) : (
+          <Auctions />
+        );
       case 'market-results':
         return <MarketResults />;
       case 'instant-buy':
