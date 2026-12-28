@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Search, PackageCheck, PackageX, RefreshCw, Package } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { Badge } from '../../ui/Badge';
+import { InboundParcelsPanel, ParcelCandidate } from './InboundParcelsPanel';
 
 type Stage = 'ordered' | 'received' | 'ready_to_ship' | 'delivery_requested' | 'stock';
 
@@ -12,7 +13,7 @@ interface Row {
   received_at?: string | null;
   product_status?: string | null;
   product_snapshot: { name?: string; images?: string[]; main_image_index?: number } | null;
-  product: { name: string | null; images: string[] | null; main_image_index: number | null; reference: string | null; b2b_reference: string | null; product_code: string | null; source_reference: string | null; source_platform?: string | null; brand: { name: string } | null } | null;
+  product: { id?: string; inbound_parcel?: string | null; name: string | null; images: string[] | null; main_image_index: number | null; reference: string | null; b2b_reference: string | null; product_code: string | null; source_reference: string | null; source_platform?: string | null; brand: { name: string } | null } | null;
   order: {
     order_number: string;
     email: string | null;
@@ -108,6 +109,7 @@ export const ReadyToShipManager: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [elsewhere, setElsewhere] = useState<Elsewhere[]>([]);
   const [arrival, setArrival] = useState<string | null>(null);
+  const [parcel, setParcel] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -116,7 +118,7 @@ export const ReadyToShipManager: React.FC = () => {
       .from('order_items')
       .select(
         'id, fulfillment_status, received_at, product_snapshot, ' +
-          'product:products(name, images, main_image_index, reference, b2b_reference, product_code, source_reference, source_platform, brand:brands(name)), ' +
+          'product:products(id, inbound_parcel, name, images, main_image_index, reference, b2b_reference, product_code, source_reference, source_platform, brand:brands(name)), ' +
           'order:orders!inner(order_number, email, order_channel, reseller:resellers(company_name), placed_by:profiles!placed_by_profile_id(first_name, last_name))'
       )
       .eq('status', 'active')
@@ -127,7 +129,7 @@ export const ReadyToShipManager: React.FC = () => {
     // Articles pas encore vendus (brouillon, sourcing sur mesure, en vente…).
     const { data: stock, error: stockError } = await supabase
       .from('products')
-      .select('id, status, received_at, name, images, main_image_index, reference, b2b_reference, product_code, source_reference, source_platform, brand:brands(name)')
+      .select('id, status, received_at, inbound_parcel, name, images, main_image_index, reference, b2b_reference, product_code, source_reference, source_platform, brand:brands(name)')
       .in('status', Object.keys(STOCK_STATUSES))
       .order('created_at', { ascending: false })
       .limit(3000);
@@ -178,6 +180,7 @@ export const ReadyToShipManager: React.FC = () => {
   };
 
   const inCurrentTab = (r: Row) =>
+    (!parcel || r.product?.inbound_parcel === parcel) &&
     (filter === 'todo' ? !isDone(r) : isDone(r) && (!arrival || arrivalKey(r) === arrival));
 
   // Recherche : les articles de l'onglet, puis ceux trouvés dans l'autre
@@ -200,7 +203,7 @@ export const ReadyToShipManager: React.FC = () => {
     }
     return { visible: [...matchedHere, ...matchedOther], inOtherTab: other, notFound: missing };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, terms, filter, arrival]);
+  }, [rows, terms, filter, arrival, parcel]);
 
   // Recherches sans aucun article sur cette page : on cherche le produit
   // partout pour dire où il est (déjà livré, vendu en ligne, archivé…).
@@ -378,6 +381,14 @@ export const ReadyToShipManager: React.FC = () => {
     await load();
   };
 
+  const parcelCandidates = useMemo<ParcelCandidate[]>(
+    () =>
+      rows
+        .filter((r) => r.product?.id)
+        .map((r) => ({ productId: r.product!.id!, sourceReference: r.product?.source_reference ?? null, inboundParcel: r.product?.inbound_parcel ?? null })),
+    [rows]
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -436,6 +447,16 @@ export const ReadyToShipManager: React.FC = () => {
           </button>
         </div>
       </div>
+
+      <InboundParcelsPanel
+        candidates={parcelCandidates}
+        activeParcel={parcel}
+        onSelectParcel={(p) => {
+          setParcel(p);
+          setSelected(new Set());
+        }}
+        onChanged={load}
+      />
 
       {filter === 'ready' && arrivals.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -615,6 +636,11 @@ export const ReadyToShipManager: React.FC = () => {
                         </span>
                       ) : (
                         <span className="text-gray-400">—</span>
+                      )}
+                      {r.product?.inbound_parcel && (
+                        <span className="ml-1.5 rounded-md bg-indigo-50 px-1.5 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200 whitespace-nowrap">
+                          {r.product.inbound_parcel}
+                        </span>
                       )}
                       {(r.product?.source_platform || r.received_at) && (
                         <p className="mt-1 text-xs text-gray-500 whitespace-nowrap">

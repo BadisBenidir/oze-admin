@@ -47,6 +47,23 @@ const unreceivedCount = (s: AdminShipment) =>
   s.pendingItems.filter((i) => i.fulfillment_status === 'delivery_requested' && !i.received_at).length;
 type ReceptionFilter = 'all' | 'complete' | 'incomplete';
 
+/** Colis fournisseurs (0328) des articles restant à expédier : libellé → nombre. */
+const NO_PARCEL = 'Sans colis';
+const parcelMix = (s: AdminShipment): Map<string, number> => {
+  const mix = new Map<string, number>();
+  for (const i of s.pendingItems) {
+    const k = i.product?.inbound_parcel || NO_PARCEL;
+    mix.set(k, (mix.get(k) || 0) + 1);
+  }
+  return mix;
+};
+/** '' : pas de filtre · 'mix' : plusieurs colis · sinon « uniquement ce colis ». */
+const parcelMatches = (s: AdminShipment, f: string) => {
+  if (!f) return true;
+  const keys = [...parcelMix(s).keys()];
+  return f === '__mix' ? keys.length > 1 : keys.length === 1 && keys[0] === f;
+};
+
 const statusBadge = (status: AdminShipment['status']) => {
   if (status === 'preparing') return <Badge variant="warning">En préparation</Badge>;
   if (status === 'in_transit') return <Badge variant="info">Expédié / En transit</Badge>;
@@ -143,21 +160,22 @@ export const ShipmentRequestsView: React.FC = () => {
   const [search, setSearch] = useState('');
   const [carrier, setCarrier] = useState<CarrierFilter>('all');
   const [reception, setReception] = useState<ReceptionFilter>('all');
+  const [parcelFilter, setParcelFilter] = useState('');
   const receptionOk = (s: AdminShipment) =>
     tab !== 'requested' || reception === 'all' || (reception === 'complete' ? unreceivedCount(s) === 0 : unreceivedCount(s) > 0);
   const matches = (s: AdminShipment, query: string) =>
-    (carrier === 'all' || carrierOf(s) === carrier) && receptionOk(s) && (!query || shipmentHaystack(s).includes(query));
+    (carrier === 'all' || carrierOf(s) === carrier) && receptionOk(s) && (tab !== 'requested' || parcelMatches(s, parcelFilter)) && (!query || shipmentHaystack(s).includes(query));
   const shipments = useMemo(() => {
     const query = normalizeSearch(search);
     return tabShipments.filter((s) => matches(s, query));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabShipments, search, carrier, reception, tab]);
+  }, [tabShipments, search, carrier, reception, parcelFilter, tab]);
   // Pendant une recherche, chaque onglet affiche son nombre de résultats —
   // permet de voir tout de suite dans quel onglet se trouve la demande.
   const countFor = (t: Tab) => {
     const query = normalizeSearch(search);
     const list = dataByTab[t].shipments;
-    return query || carrier !== 'all' || (t === 'requested' && reception !== 'all') ? list.filter((s) => matches(s, query)).length : list.length;
+    return query || carrier !== 'all' || (t === 'requested' && (reception !== 'all' || parcelFilter !== '')) ? list.filter((s) => matches(s, query)).length : list.length;
   };
 
   const refreshAll = () => {
@@ -303,6 +321,37 @@ export const ShipmentRequestsView: React.FC = () => {
           );
         })}
       </div>
+      {tab === 'requested' && (() => {
+        const labels = Array.from(new Set(tabShipments.flatMap((s) => [...parcelMix(s).keys()])))
+          .filter((l) => l !== NO_PARCEL)
+          .sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+        if (labels.length === 0) return null;
+        const options = [
+          { id: '', label: 'Tous les colis' },
+          ...labels.map((l) => ({ id: l, label: `Uniquement ${l}` })),
+          { id: '__mix', label: 'Mélange' },
+          { id: NO_PARCEL, label: 'Uniquement sans colis' },
+        ];
+        return (
+          <div className="flex w-full flex-wrap gap-1.5">
+            {options.map((f) => {
+              const count = tabShipments.filter((s) => parcelMatches(s, f.id)).length;
+              return (
+                <button
+                  key={f.id || 'all'}
+                  type="button"
+                  onClick={() => setParcelFilter(f.id)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    parcelFilter === f.id ? 'border-indigo-700 bg-indigo-700 text-white' : 'border-indigo-200 text-indigo-700 hover:bg-indigo-50'
+                  }`}
+                >
+                  {f.label} <span className={parcelFilter === f.id ? 'text-indigo-200' : 'text-indigo-400'}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
       {tab === 'requested' && (
         <div className="flex flex-wrap gap-1.5">
           {([
@@ -389,6 +438,18 @@ export const ShipmentRequestsView: React.FC = () => {
                           </td>
                           <td className="py-4 px-4 md:px-6">
                             {statusBadge(shipment.status)}
+                            {tab === 'requested' && [...parcelMix(shipment).keys()].some((k) => k !== NO_PARCEL) && (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {[...parcelMix(shipment).entries()].map(([k, n]) => (
+                                  <span
+                                    key={k}
+                                    className={`rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ${k === NO_PARCEL ? 'bg-gray-50 text-gray-600 ring-gray-200' : 'bg-indigo-50 text-indigo-700 ring-indigo-200'}`}
+                                  >
+                                    {k} ×{n}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                             {tab === 'requested' && unreceivedCount(shipment) > 0 && (
                               <p className="mt-1 text-xs font-medium text-amber-700">
                                 {unreceivedCount(shipment)}/{shipment.pendingItems.length} pas encore reçu{unreceivedCount(shipment) > 1 ? 's' : ''}
