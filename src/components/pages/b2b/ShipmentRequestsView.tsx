@@ -42,6 +42,11 @@ const CARRIER_FILTERS: { id: CarrierFilter; label: string }[] = [
   { id: 'domicile', label: 'Domicile' },
 ];
 
+/** Articles d'une demande pas encore reçus à l'atelier (colis fournisseur en route). */
+const unreceivedCount = (s: AdminShipment) =>
+  s.pendingItems.filter((i) => i.fulfillment_status === 'delivery_requested' && !i.received_at).length;
+type ReceptionFilter = 'all' | 'complete' | 'incomplete';
+
 const statusBadge = (status: AdminShipment['status']) => {
   if (status === 'preparing') return <Badge variant="warning">En préparation</Badge>;
   if (status === 'in_transit') return <Badge variant="info">Expédié / En transit</Badge>;
@@ -137,19 +142,22 @@ export const ShipmentRequestsView: React.FC = () => {
   const { shipments: tabShipments, loading, error } = dataByTab[tab];
   const [search, setSearch] = useState('');
   const [carrier, setCarrier] = useState<CarrierFilter>('all');
+  const [reception, setReception] = useState<ReceptionFilter>('all');
+  const receptionOk = (s: AdminShipment) =>
+    tab !== 'requested' || reception === 'all' || (reception === 'complete' ? unreceivedCount(s) === 0 : unreceivedCount(s) > 0);
   const matches = (s: AdminShipment, query: string) =>
-    (carrier === 'all' || carrierOf(s) === carrier) && (!query || shipmentHaystack(s).includes(query));
+    (carrier === 'all' || carrierOf(s) === carrier) && receptionOk(s) && (!query || shipmentHaystack(s).includes(query));
   const shipments = useMemo(() => {
     const query = normalizeSearch(search);
     return tabShipments.filter((s) => matches(s, query));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tabShipments, search, carrier]);
+  }, [tabShipments, search, carrier, reception, tab]);
   // Pendant une recherche, chaque onglet affiche son nombre de résultats —
   // permet de voir tout de suite dans quel onglet se trouve la demande.
   const countFor = (t: Tab) => {
     const query = normalizeSearch(search);
     const list = dataByTab[t].shipments;
-    return query || carrier !== 'all' ? list.filter((s) => matches(s, query)).length : list.length;
+    return query || carrier !== 'all' || (t === 'requested' && reception !== 'all') ? list.filter((s) => matches(s, query)).length : list.length;
   };
 
   const refreshAll = () => {
@@ -295,6 +303,32 @@ export const ShipmentRequestsView: React.FC = () => {
           );
         })}
       </div>
+      {tab === 'requested' && (
+        <div className="flex flex-wrap gap-1.5">
+          {([
+            { id: 'all', label: 'Toutes' },
+            { id: 'complete', label: 'Tout reçu' },
+            { id: 'incomplete', label: 'Articles pas reçus' },
+          ] as { id: ReceptionFilter; label: string }[]).map((f) => {
+            const count =
+              f.id === 'all'
+                ? tabShipments.length
+                : tabShipments.filter((s) => (f.id === 'complete' ? unreceivedCount(s) === 0 : unreceivedCount(s) > 0)).length;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setReception(f.id)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  reception === f.id ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                {f.label} <span className={reception === f.id ? 'text-gray-300' : 'text-gray-400'}>{count}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
       </div>
 
       {error && (
@@ -355,6 +389,11 @@ export const ShipmentRequestsView: React.FC = () => {
                           </td>
                           <td className="py-4 px-4 md:px-6">
                             {statusBadge(shipment.status)}
+                            {tab === 'requested' && unreceivedCount(shipment) > 0 && (
+                              <p className="mt-1 text-xs font-medium text-amber-700">
+                                {unreceivedCount(shipment)}/{shipment.pendingItems.length} pas encore reçu{unreceivedCount(shipment) > 1 ? 's' : ''}
+                              </p>
+                            )}
                             {restoreOnlyRow ? (
                               <p className="mt-1 text-xs text-amber-700">
                                 {restoreCount > 1 ? `${restoreCount} articles reçus à remettre dans la demande` : 'Article reçu à remettre dans la demande'} (port déjà payé)

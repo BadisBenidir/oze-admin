@@ -272,6 +272,11 @@ export const ParcelSplitEditor: React.FC<ParcelSplitEditorProps> = ({ shipmentId
                           )}
                           <div className="min-w-0 flex-1">
                             <p className="text-sm text-gray-900 font-medium truncate">{product?.name || 'Article'}</p>
+                            {item.fulfillment_status === 'delivery_requested' && !item.received_at && (
+                              <span className="mt-0.5 inline-block rounded bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-amber-200">
+                                Pas encore reçu
+                              </span>
+                            )}
                             <p className="text-xs text-gray-500">
                               {product?.brand?.name && <span>{product.brand.name} · </span>}
                               Réf. {itemRef(item)}

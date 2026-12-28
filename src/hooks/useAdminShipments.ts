@@ -13,6 +13,8 @@ export interface AdminShipmentItem {
   entrupy_cert_url?: string | null;
   fulfillment_status: 'ordered' | 'received' | 'ready_to_ship' | 'delivery_requested' | 'label_created' | 'shipped' | 'delivered';
   parcel_id: string | null;
+  /** Réception à l'atelier — null : pas encore reçu (colis fournisseur en route). */
+  received_at?: string | null;
   product_id: string;
   product: {
     name: string;
@@ -142,7 +144,7 @@ export const useAdminShipments = (isAuthenticated: boolean = false, statuses: Ad
         supabase
           .from('order_items')
           .select(
-            'id, line_total, insured, insurance_cost, entrupy_requested, entrupy_cost, entrupy_status, entrupy_cert_url, fulfillment_status, parcel_id, product_id, shipment_id, order:orders(order_number, payment_status, stripe_payment_intent_id), ' +
+            'id, line_total, insured, insurance_cost, entrupy_requested, entrupy_cost, entrupy_status, entrupy_cert_url, fulfillment_status, received_at, parcel_id, product_id, shipment_id, order:orders(order_number, payment_status, stripe_payment_intent_id), ' +
             'product:products(name, images, main_image_index, product_code, reference, b2b_reference, source_reference, condition, sale_price, brand:brands(name))'
           )
           .in('shipment_id', shipmentIds),

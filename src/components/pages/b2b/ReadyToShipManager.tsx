@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, PackageCheck, RefreshCw, Package } from 'lucide-react';
+import { Search, PackageCheck, PackageX, RefreshCw, Package } from 'lucide-react';
 import { supabase } from '../../../lib/supabase';
 import { Badge } from '../../ui/Badge';
 
@@ -12,7 +12,7 @@ interface Row {
   received_at?: string | null;
   product_status?: string | null;
   product_snapshot: { name?: string; images?: string[]; main_image_index?: number } | null;
-  product: { name: string | null; images: string[] | null; main_image_index: number | null; reference: string | null; b2b_reference: string | null; product_code: string | null; source_reference: string | null; brand: { name: string } | null } | null;
+  product: { name: string | null; images: string[] | null; main_image_index: number | null; reference: string | null; b2b_reference: string | null; product_code: string | null; source_reference: string | null; source_platform?: string | null; brand: { name: string } | null } | null;
   order: {
     order_number: string;
     email: string | null;
@@ -77,6 +77,14 @@ const receiveOnly = (r: Row) => r.fulfillment_status === 'delivery_requested' ||
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 // Références sans séparateurs : « 89436193 » trouve « 894-36193 » (Aucnet),
 // « oze b2b 5740 » trouve « OZE-B2B-2026-5740 »…
+/** Arrivage = fournisseur + jour de réception : sépare deux colis pointés reçus. */
+const dayKey = (iso: string) => new Date(iso).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' });
+const arrivalKey = (r: Row) => (r.received_at ? `${r.product?.source_platform || 'Autre'}|${dayKey(r.received_at)}` : null);
+const arrivalLabel = (key: string) => {
+  const [platform, day] = key.split('|');
+  return `${platform} · reçu le ${new Date(`${day}T12:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}`;
+};
+
 const compact = (s: string) => s.replace(/[\s./_-]+/g, '');
 /** La recherche (déjà normalisée) est dans le texte, avec ou sans séparateurs. */
 const hasTerm = (hay: string, t: string) => hay.includes(t) || (compact(t).length >= 4 && compact(hay).includes(compact(t)));
@@ -99,6 +107,7 @@ export const ReadyToShipManager: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [elsewhere, setElsewhere] = useState<Elsewhere[]>([]);
+  const [arrival, setArrival] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -107,7 +116,7 @@ export const ReadyToShipManager: React.FC = () => {
       .from('order_items')
       .select(
         'id, fulfillment_status, received_at, product_snapshot, ' +
-          'product:products(name, images, main_image_index, reference, b2b_reference, product_code, source_reference, brand:brands(name)), ' +
+          'product:products(name, images, main_image_index, reference, b2b_reference, product_code, source_reference, source_platform, brand:brands(name)), ' +
           'order:orders!inner(order_number, email, order_channel, reseller:resellers(company_name), placed_by:profiles!placed_by_profile_id(first_name, last_name))'
       )
       .eq('status', 'active')
@@ -118,7 +127,7 @@ export const ReadyToShipManager: React.FC = () => {
     // Articles pas encore vendus (brouillon, sourcing sur mesure, en vente…).
     const { data: stock, error: stockError } = await supabase
       .from('products')
-      .select('id, status, received_at, name, images, main_image_index, reference, b2b_reference, product_code, source_reference, brand:brands(name)')
+      .select('id, status, received_at, name, images, main_image_index, reference, b2b_reference, product_code, source_reference, source_platform, brand:brands(name)')
       .in('status', Object.keys(STOCK_STATUSES))
       .order('created_at', { ascending: false })
       .limit(3000);
@@ -168,7 +177,8 @@ export const ReadyToShipManager: React.FC = () => {
       return norm(haystack);
   };
 
-  const inCurrentTab = (r: Row) => (filter === 'todo' ? !isDone(r) : isDone(r));
+  const inCurrentTab = (r: Row) =>
+    (filter === 'todo' ? !isDone(r) : isDone(r) && (!arrival || arrivalKey(r) === arrival));
 
   // Recherche : les articles de l'onglet, puis ceux trouvés dans l'autre
   // onglet (ex. déjà prêts), et les recherches introuvables partout.
@@ -190,7 +200,7 @@ export const ReadyToShipManager: React.FC = () => {
     }
     return { visible: [...matchedHere, ...matchedOther], inOtherTab: other, notFound: missing };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, terms, filter]);
+  }, [rows, terms, filter, arrival]);
 
   // Recherches sans aucun article sur cette page : on cherche le produit
   // partout pour dire où il est (déjà livré, vendu en ligne, archivé…).
@@ -246,8 +256,17 @@ export const ReadyToShipManager: React.FC = () => {
 
   const todoCount = rows.filter((r) => !isDone(r)).length;
   const readyCount = rows.length - todoCount;
-  const selectable = filter === 'todo';
-  const canSelect = (r: Row) => selectable && !isDone(r);
+  const selectable = true;
+  const canSelect = (r: Row) => inCurrentTab(r);
+  // Arrivages déjà pointés reçus (onglet « Déjà prêts »), les plus récents d'abord.
+  const arrivals = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of rows) {
+      const k = isDone(r) ? arrivalKey(r) : null;
+      if (k) counts.set(k, (counts.get(k) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[0].split('|')[1].localeCompare(a[0].split('|')[1]) || b[1] - a[1]).slice(0, 12);
+  }, [rows]);
   const selectableVisible = visible.filter(canSelect);
   const allVisibleSelected = selectableVisible.length > 0 && selectableVisible.every((r) => selected.has(r.id));
 
@@ -266,6 +285,44 @@ export const ReadyToShipManager: React.FC = () => {
       else selectableVisible.forEach((r) => next.add(r.id));
       return next;
     });
+
+  // Réception pointée trop tôt (colis pas encore arrivé) : retour « en
+  // acheminement » ; livraison déjà demandée → reste dans la demande, marquée
+  // non reçue (admin_unmark_received, 0327).
+  const unmarkReceived = async (selectedIds: string[]) => {
+    if (selectedIds.length === 0) return;
+    const n = selectedIds.length;
+    if (
+      !window.confirm(
+        `${n} article${n > 1 ? 's' : ''} pas encore reçu${n > 1 ? 's' : ''} ? ` +
+          "Ils repasseront « en acheminement » (le revendeur ne pourra plus en demander la livraison). " +
+          'Si la livraison est déjà demandée, ils restent dans la demande, marqués « pas reçu ».'
+      )
+    )
+      return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const picked = rows.filter((r) => selectedIds.includes(r.id));
+    const { data, error: rpcError } = await supabase.rpc('admin_unmark_received', {
+      p_item_ids: picked.filter((r) => r.fulfillment_status !== 'stock').map((r) => r.id),
+      p_product_ids: picked.filter((r) => r.fulfillment_status === 'stock').map((r) => r.id),
+    });
+    setBusy(false);
+    if (rpcError) {
+      setError(rpcError.message);
+      return;
+    }
+    const transit = Number(data?.back_to_transit || 0);
+    const requested = Number(data?.requested_unreceived || 0);
+    const parts = [
+      transit > 0 ? `${transit} remis en acheminement` : '',
+      requested > 0 ? `${requested} marqué${requested > 1 ? 's' : ''} « pas reçu » dans leur demande de livraison` : '',
+    ].filter(Boolean);
+    setNotice(parts.length ? `${parts.join(' · ')}.` : 'Réception annulée.');
+    setSelected(new Set());
+    await load();
+  };
 
   const markReady = async (selectedIds: string[]) => {
     if (selectedIds.length === 0) return;
@@ -326,7 +383,9 @@ export const ReadyToShipManager: React.FC = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Prêt à la livraison</h2>
-          <p className="text-sm text-gray-500">Recherchez un article et passez-le prêt à la livraison, seul ou en sélection.</p>
+          <p className="text-sm text-gray-500">
+            Recherchez un article et passez-le prêt à la livraison, seul ou en sélection. Un colis pas encore arrivé ? Dans « Déjà prêts », choisissez son arrivage et annulez la réception.
+          </p>
         </div>
         <button
           type="button"
@@ -357,20 +416,52 @@ export const ReadyToShipManager: React.FC = () => {
         <div className="flex rounded-lg border border-gray-200 bg-white p-0.5 text-sm">
           <button
             type="button"
-            onClick={() => setFilter('todo')}
+            onClick={() => {
+              setFilter('todo');
+              setSelected(new Set());
+            }}
             className={`rounded-md px-3 py-1.5 ${filter === 'todo' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'}`}
           >
             À passer prêt ({todoCount})
           </button>
           <button
             type="button"
-            onClick={() => setFilter('ready')}
+            onClick={() => {
+              setFilter('ready');
+              setSelected(new Set());
+            }}
             className={`rounded-md px-3 py-1.5 ${filter === 'ready' ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-50'}`}
           >
             Déjà prêts ({readyCount})
           </button>
         </div>
       </div>
+
+      {filter === 'ready' && arrivals.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-gray-500">Arrivage :</span>
+          <button
+            type="button"
+            onClick={() => setArrival(null)}
+            className={`rounded-full border px-3 py-1 text-xs font-medium ${arrival === null ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+          >
+            Tous
+          </button>
+          {arrivals.map(([key, count]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => {
+                setArrival(arrival === key ? null : key);
+                setSelected(new Set());
+              }}
+              className={`rounded-full border px-3 py-1 text-xs font-medium ${arrival === key ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+            >
+              {arrivalLabel(key)} <span className={arrival === key ? 'text-gray-300' : 'text-gray-400'}>{count}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {inOtherTab.length > 0 && (
         <p className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">
@@ -424,15 +515,27 @@ export const ReadyToShipManager: React.FC = () => {
             <button type="button" onClick={() => setSelected(new Set())} className="rounded-lg px-3 py-1.5 text-gray-600 hover:bg-white">
               Désélectionner
             </button>
-            <button
-              type="button"
-              onClick={() => markReady([...selected])}
-              disabled={busy}
-              className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 font-medium text-white hover:bg-green-700 disabled:opacity-50"
-            >
-              <PackageCheck className="h-4 w-4" />
-              {busy ? 'En cours…' : `Valider la réception (${selected.size})`}
-            </button>
+            {filter === 'todo' ? (
+              <button
+                type="button"
+                onClick={() => markReady([...selected])}
+                disabled={busy}
+                className="flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-1.5 font-medium text-white hover:bg-green-700 disabled:opacity-50"
+              >
+                <PackageCheck className="h-4 w-4" />
+                {busy ? 'En cours…' : `Valider la réception (${selected.size})`}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => unmarkReceived([...selected])}
+                disabled={busy}
+                className="flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700 disabled:opacity-50"
+              >
+                <PackageX className="h-4 w-4" />
+                {busy ? 'En cours…' : `Pas encore reçu (${selected.size})`}
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -513,6 +616,12 @@ export const ReadyToShipManager: React.FC = () => {
                       ) : (
                         <span className="text-gray-400">—</span>
                       )}
+                      {(r.product?.source_platform || r.received_at) && (
+                        <p className="mt-1 text-xs text-gray-500 whitespace-nowrap">
+                          {r.product?.source_platform || ''}
+                          {r.received_at ? `${r.product?.source_platform ? ' · ' : ''}reçu le ${new Date(r.received_at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}` : ''}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-gray-900">{buyer || '—'}</p>
@@ -524,7 +633,18 @@ export const ReadyToShipManager: React.FC = () => {
                     </td>
                     {selectable && (
                       <td className="px-4 py-3 text-right">
-                        {canSelect(r) && (
+                        {canSelect(r) && filter === 'ready' && (
+                          <button
+                            type="button"
+                            onClick={() => unmarkReceived([r.id])}
+                            disabled={busy}
+                            title="Colis pas encore arrivé : annuler la réception"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-200 px-2.5 py-1.5 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:opacity-50"
+                          >
+                            <PackageX className="h-3.5 w-3.5" /> Pas reçu
+                          </button>
+                        )}
+                        {canSelect(r) && filter === 'todo' && (
                         <button
                           type="button"
                           onClick={() => markReady([r.id])}
