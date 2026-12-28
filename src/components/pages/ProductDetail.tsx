@@ -506,6 +506,16 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, onBack,
                     </p>
                   </div>
                 )}
+                {(product as Product & { inbound_parcel?: string | null }).inbound_parcel && (
+                  <div>
+                    <label className="text-sm font-medium text-gray-500">Colis fournisseur</label>
+                    <p className="mt-0.5">
+                      <span className="inline-block rounded-md bg-indigo-50 px-2 py-0.5 text-sm font-medium text-indigo-700 ring-1 ring-indigo-200">
+                        {(product as Product & { inbound_parcel?: string | null }).inbound_parcel}
+                      </span>
+                    </p>
+                  </div>
+                )}
               </div>
               
               {product.weight && (
@@ -521,6 +531,7 @@ export const ProductDetail: React.FC<ProductDetailProps> = ({ productId, onBack,
             productId={productId}
             reservedByOrderId={product.reserved_by_order_id}
             productReceivedAt={(product as Product & { received_at?: string | null }).received_at}
+            inboundParcel={(product as Product & { inbound_parcel?: string | null }).inbound_parcel}
           />
 
           {/* État et statut */}

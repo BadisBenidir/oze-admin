@@ -11,6 +11,8 @@ interface ProductSaleDetailsProps {
   reservedByOrderId: string | null;
   /** products.received_at (0240) : reçu avant la vente. */
   productReceivedAt?: string | null;
+  /** products.inbound_parcel (0328) : colis fournisseur d'arrivée. */
+  inboundParcel?: string | null;
 }
 
 const fulfillmentBadge = (details: SaleDetails) => {
@@ -41,7 +43,7 @@ const fulfillmentBadge = (details: SaleDetails) => {
  * useProductSaleDetails.ts pour la requête (order_items -> orders ->
  * profiles/resellers/shipment_parcels).
  */
-export const ProductSaleDetails: React.FC<ProductSaleDetailsProps> = ({ productId, reservedByOrderId, productReceivedAt }) => {
+export const ProductSaleDetails: React.FC<ProductSaleDetailsProps> = ({ productId, reservedByOrderId, productReceivedAt, inboundParcel }) => {
   const { details, loading, error, refresh } = useProductSaleDetails(productId, reservedByOrderId);
   const { sync: syncSendcloud } = useSendcloudSync();
   const [copied, setCopied] = useState(false);
@@ -237,7 +239,7 @@ export const ProductSaleDetails: React.FC<ProductSaleDetailsProps> = ({ productI
           return (
             <div>
               <label className="text-sm font-medium text-gray-500">Réception à l'atelier</label>
-              <div className="mt-1.5">
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 {receivedAt ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">
                     <PackageCheck className="h-3.5 w-3.5" />
@@ -246,6 +248,11 @@ export const ProductSaleDetails: React.FC<ProductSaleDetailsProps> = ({ productI
                 ) : (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
                     Pas encore reçu
+                  </span>
+                )}
+                {inboundParcel && (
+                  <span className="inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200">
+                    {inboundParcel}
                   </span>
                 )}
               </div>
