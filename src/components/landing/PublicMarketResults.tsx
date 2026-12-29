@@ -36,7 +36,7 @@ export const PublicMarketResults: React.FC = () => {
           </div>
         </div>
       </header>
-      <MarketResults />
+      <MarketResults lang={en ? 'en' : 'fr'} />
     </div>
   );
 };

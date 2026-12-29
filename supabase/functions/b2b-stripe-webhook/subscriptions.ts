@@ -177,6 +177,7 @@ export async function handleSubscriptionCheckout(
         invoiceId,
         // Un ancien abonnement était rattaché : c'est un réabonnement.
         returning: Boolean(reseller.stripe_subscription_id),
+        lang: session.locale === 'en' ? 'en' : 'fr',
       });
     } else {
       console.warn(`${LOG_PREFIX} Aucun email pour l'abonné ${resellerId} — bienvenue non envoyé`);
@@ -250,6 +251,23 @@ export async function handleSubscriptionChange(
 }
 
 const PLAN_LABEL: Record<string, string> = { drops: 'Pass Drops', revendeur: 'Pass Revendeur' };
+const PLAN_LABEL_EN: Record<string, string> = { drops: 'Drops Pass', revendeur: 'Reseller Pass' };
+const planLabel = (plan: string | null | undefined, lang: 'fr' | 'en', fallback: string, fallbackEn: string) =>
+  (lang === 'en' ? PLAN_LABEL_EN : PLAN_LABEL)[plan || ''] || (lang === 'en' ? fallbackEn : fallback);
+const moneyLabel = (cents: number, currency: string | null | undefined, lang: 'fr' | 'en') =>
+  (cents / 100).toLocaleString(lang === 'en' ? 'en-GB' : 'fr-FR', { style: 'currency', currency: (currency || 'eur').toUpperCase() });
+
+/** Langue des emails d'un abonné : préférence Stripe du client (inscription depuis la landing en anglais). */
+export async function customerLang(stripe: Stripe, customer: unknown): Promise<'fr' | 'en'> {
+  try {
+    const id = typeof customer === 'string' ? customer : (customer as { id?: string } | null)?.id;
+    if (!id) return 'fr';
+    const c = await stripe.customers.retrieve(id);
+    return (c as Stripe.Customer).preferred_locales?.[0] === 'en' ? 'en' : 'fr';
+  } catch {
+    return 'fr';
+  }
+}
 /** Reprise du paiement d'une inscription non finalisée (lien de l'email de relance). */
 const RESUME_URL = 'https://b2b.ozeparis.com/inscription/reprendre';
 
@@ -292,11 +310,13 @@ export async function handleAbandonedSubscriptionCheckout(
   }
 
   try {
+    const lang = session.locale === 'en' ? 'en' : 'fr';
     await sendAbandonedSignupEmail(
       signup.email,
       signup.first_name ?? null,
-      PLAN_LABEL[signup.plan] || 'Club B2B',
+      planLabel(signup.plan, lang, 'Club B2B', 'B2B Club'),
       `${RESUME_URL}?id=${signup.id}`,
+      lang,
     );
   } catch (err) {
     console.error(`${LOG_PREFIX} Relance inscription (${signupId}) :`, err instanceof Error ? err.message : err);
@@ -312,6 +332,7 @@ export async function handleSubscriptionPaymentFailed(
   invoice: Stripe.Invoice,
   supabaseUrl: string,
   serviceRoleKey: string,
+  lang: 'fr' | 'en' = 'fr',
 ): Promise<Response> {
   const subscriptionId = typeof invoice.subscription === 'string' ? invoice.subscription : invoice.subscription?.id;
   if (!subscriptionId) return json({ received: true, skipped: 'not_subscription' });
@@ -334,10 +355,11 @@ export async function handleSubscriptionPaymentFailed(
       await sendPaymentFailedEmail({
         to,
         firstName: person?.first_name ?? null,
-        planName: PLAN_LABEL[reseller.subscription_plan || ''] || 'abonnement Club B2B',
-        amount: ((invoice.amount_due ?? 0) / 100).toLocaleString('fr-FR', { style: 'currency', currency: (invoice.currency || 'eur').toUpperCase() }),
+        planName: planLabel(reseller.subscription_plan, lang, 'abonnement Club B2B', 'B2B Club subscription'),
+        amount: moneyLabel(invoice.amount_due ?? 0, invoice.currency, lang),
         payUrl: invoice.hosted_invoice_url ?? null,
         finalAttempt,
+        lang,
       });
     }
   } catch (err) {
@@ -358,6 +380,7 @@ export async function handleSubscriptionInvoicePaid(
   invoice: Stripe.Invoice,
   supabaseUrl: string,
   serviceRoleKey: string,
+  lang: 'fr' | 'en' = 'fr',
 ): Promise<Response> {
   const reason = invoice.billing_reason;
   if (reason !== 'subscription_cycle' && reason !== 'subscription_update') {
@@ -384,13 +407,14 @@ export async function handleSubscriptionInvoicePaid(
       await sendSubscriptionInvoiceEmail({
         to,
         firstName: person?.first_name ?? null,
-        planName: PLAN_LABEL[reseller.subscription_plan || ''] || 'abonnement Club B2B',
+        planName: planLabel(reseller.subscription_plan, lang, 'abonnement Club B2B', 'B2B Club subscription'),
         invoiceNumber: invoice.number ?? null,
-        amount: (invoice.amount_paid / 100).toLocaleString('fr-FR', { style: 'currency', currency: (invoice.currency || 'eur').toUpperCase() }),
-        periodLabel: periodStart ? periodStart.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : null,
+        amount: moneyLabel(invoice.amount_paid, invoice.currency, lang),
+        periodLabel: periodStart ? periodStart.toLocaleDateString(lang === 'en' ? 'en-GB' : 'fr-FR', { month: 'long', year: 'numeric' }) : null,
         pdfUrl: invoice.invoice_pdf ?? null,
         hostedUrl: invoice.hosted_invoice_url ?? null,
         isPlanChange: reason === 'subscription_update',
+        lang,
       });
     }
   } catch (err) {

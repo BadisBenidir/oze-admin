@@ -26,6 +26,7 @@ import { countryCode } from '../_shared/stripeBilling.ts';
 import { stripeCouponsForPromo, resolveClubPromo } from '../_shared/subscriptionPromo.ts';
 import { finalizePendingSignup } from '../_shared/pendingSignup.ts';
 import { handleSubscriptionCheckout } from '../b2b-stripe-webhook/subscriptions.ts';
+import { localizeSignupResponse } from '../_shared/signupI18n.ts';
 
 const PRO_SITE = 'https://pro.ozeparis.com';
 /** Au-delà, un lien de reprise de paiement n'est plus accepté (nouvelle inscription requise). */
@@ -77,7 +78,7 @@ async function emailTaken(admin: SupabaseClient, email: string): Promise<Respons
   return reply({ code: 'email_taken', error: 'Cet email est déjà utilisé. Merci d\'en choisir un autre.' }, 409);
 }
 
-Deno.serve(async (req: Request) => {
+const handler = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
@@ -293,4 +294,14 @@ Deno.serve(async (req: Request) => {
     console.error('[b2b-signup] Échec :', err instanceof Error ? err.message : err);
     return reply({ error: 'L\'inscription a échoué, réessayez dans un instant.' }, 500);
   }
+};
+
+// Page d'inscription en anglais (body.lang) : erreurs et libellé promo traduits.
+Deno.serve(async (req: Request) => {
+  let lang: 'fr' | 'en' = 'fr';
+  if (req.method === 'POST') {
+    const body = await req.clone().json().catch(() => null);
+    if (body?.lang === 'en') lang = 'en';
+  }
+  return localizeSignupResponse(await handler(req), lang);
 });

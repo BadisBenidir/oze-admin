@@ -28,8 +28,41 @@ const CONDITION_RANK: Record<string, number> = {
 const conditionRank = (c: string | null) => CONDITION_RANK[conditionLabel(c).toLowerCase()] ?? 50;
 
 const PER_PAGE_OPTIONS = [20, 50, 100];
-const EUR = (n: number) => (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €';
-const DAY = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+/** Page publique /ventes en anglais (landing) : seuls les libellés changent ; l'espace pro reste en français. */
+export type MarketLang = 'fr' | 'en';
+const eurFor = (lang: MarketLang) => (n: number) =>
+  lang === 'en'
+    ? `€${(Number(n) || 0).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+    : (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €';
+const dayFor = (lang: MarketLang) => (iso: string) =>
+  new Date(iso).toLocaleDateString(lang === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+const TXT = {
+  fr: {
+    sales: (n: number) => `${n} vente${n > 1 ? 's' : ''}`,
+    first: 'Première page', prev: 'Page précédente', next: 'Page suivante', last: 'Dernière page',
+    page: 'Page', show: 'Afficher', perPage: 'par page',
+    title: 'Résultats de ventes',
+    sub: 'Tous les articles vendus sur la plateforme, en drop ou aux enchères, avec leur prix final.',
+    search: 'Rechercher (modèle, marque…)', allCategories: 'Toutes les catégories', allBrands: 'Toutes les marques',
+    allSources: 'Drops et enchères', drops: 'Drops', auctions: 'Enchères', allConditions: 'Tous les états', condition: 'État ',
+    sort: { recent: 'Plus récentes', oldest: 'Plus anciennes', price_desc: 'Prix décroissant', price_asc: 'Prix croissant', condition_best: 'Meilleur état d\'abord', condition_worst: 'Moins bon état d\'abord' },
+    loading: 'Chargement…', none: 'Aucune vente ne correspond à votre recherche.',
+    auction: 'Enchère', drop: 'Drop', soldOn: 'Vendu le ', startPrice: 'Prix de départ', finalPrice: 'Prix final',
+  },
+  en: {
+    sales: (n: number) => `${n} sale${n > 1 ? 's' : ''}`,
+    first: 'First page', prev: 'Previous page', next: 'Next page', last: 'Last page',
+    page: 'Page', show: 'Show', perPage: 'per page',
+    title: 'Sales results',
+    sub: 'Every item sold on the platform, in drops or at auction, with its final price.',
+    search: 'Search (model, brand…)', allCategories: 'All categories', allBrands: 'All brands',
+    allSources: 'Drops and auctions', drops: 'Drops', auctions: 'Auctions', allConditions: 'All grades', condition: 'Grade ',
+    sort: { recent: 'Most recent', oldest: 'Oldest', price_desc: 'Price: high to low', price_asc: 'Price: low to high', condition_best: 'Best grade first', condition_worst: 'Lowest grade first' },
+    loading: 'Loading…', none: 'No sale matches your search.',
+    auction: 'Auction', drop: 'Drop', soldOn: 'Sold on ', startPrice: 'Starting price', finalPrice: 'Final price',
+  },
+};
 
 /**
  * Résultats de ventes : tous les articles vendus sur la plateforme (drops et
@@ -37,7 +70,10 @@ const DAY = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2
  * (get_market_results, 0248 — aucune donnée acheteur). Filtres catégorie /
  * marque / type, recherche par mot-clé et tri, côté navigateur.
  */
-export const MarketResults: React.FC = () => {
+export const MarketResults: React.FC<{ lang?: MarketLang }> = ({ lang = 'fr' }) => {
+  const t = TXT[lang];
+  const EUR = eurFor(lang);
+  const DAY = dayFor(lang);
   const [rows, setRows] = useState<MarketResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -120,34 +156,34 @@ export const MarketResults: React.FC = () => {
   const pager = (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-gray-500">
-        {filtered.length} vente{filtered.length > 1 ? 's' : ''}
+        {t.sales(filtered.length)}
         {filtered.length > 0 && ` · ${(current - 1) * perPage + 1}–${Math.min(current * perPage, filtered.length)}`}
       </p>
       <div className="flex items-center gap-1.5">
-        <button type="button" onClick={() => goTo(1)} disabled={current === 1} title="Première page" className={navButton}>
+        <button type="button" onClick={() => goTo(1)} disabled={current === 1} title={t.first} className={navButton}>
           <ChevronsLeft className="h-4 w-4" />
         </button>
-        <button type="button" onClick={() => goTo(current - 1)} disabled={current === 1} title="Page précédente" className={navButton}>
+        <button type="button" onClick={() => goTo(current - 1)} disabled={current === 1} title={t.prev} className={navButton}>
           <ChevronLeft className="h-4 w-4" />
         </button>
         <span className="px-3 text-sm text-gray-700">
-          Page <strong>{current}</strong> / {pageCount}
+          {t.page} <strong>{current}</strong> / {pageCount}
         </span>
-        <button type="button" onClick={() => goTo(current + 1)} disabled={current === pageCount} title="Page suivante" className={navButton}>
+        <button type="button" onClick={() => goTo(current + 1)} disabled={current === pageCount} title={t.next} className={navButton}>
           <ChevronRight className="h-4 w-4" />
         </button>
-        <button type="button" onClick={() => goTo(pageCount)} disabled={current === pageCount} title="Dernière page" className={navButton}>
+        <button type="button" onClick={() => goTo(pageCount)} disabled={current === pageCount} title={t.last} className={navButton}>
           <ChevronsRight className="h-4 w-4" />
         </button>
       </div>
       <label className="flex items-center gap-2 text-sm text-gray-600">
-        Afficher
+        {t.show}
         <select value={perPage} onChange={(e) => setPerPage(Number(e.target.value))} className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm focus:border-gray-400 focus:outline-none">
           {PER_PAGE_OPTIONS.map((n) => (
             <option key={n} value={n}>{n}</option>
           ))}
         </select>
-        par page
+        {t.perPage}
       </label>
     </div>
   );
@@ -157,8 +193,8 @@ export const MarketResults: React.FC = () => {
   return (
     <div ref={topRef} className="mx-auto max-w-[1600px] scroll-mt-24 space-y-5 p-4 md:p-6">
       <div>
-        <h2 className="text-xl font-semibold text-gray-900">Résultats de ventes</h2>
-        <p className="text-sm text-gray-500">Tous les articles vendus sur la plateforme, en drop ou aux enchères, avec leur prix final.</p>
+        <h2 className="text-xl font-semibold text-gray-900">{t.title}</h2>
+        <p className="text-sm text-gray-500">{t.sub}</p>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -167,52 +203,49 @@ export const MarketResults: React.FC = () => {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Rechercher (modèle, marque…)"
+            placeholder={t.search}
             className="w-full rounded-lg border border-gray-200 bg-white py-2.5 pl-9 pr-3 text-sm focus:border-gray-400 focus:outline-none"
           />
         </div>
         <select value={category} onChange={(e) => setCategory(e.target.value)} className={selectClass}>
-          <option value="">Toutes les catégories</option>
+          <option value="">{t.allCategories}</option>
           {categories.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
         <select value={brand} onChange={(e) => setBrand(e.target.value)} className={selectClass}>
-          <option value="">Toutes les marques</option>
+          <option value="">{t.allBrands}</option>
           {brands.map((b) => (
             <option key={b} value={b}>{b}</option>
           ))}
         </select>
         <select value={source} onChange={(e) => setSource(e.target.value as '' | 'auction' | 'drop')} className={selectClass}>
-          <option value="">Drops et enchères</option>
-          <option value="drop">Drops</option>
-          <option value="auction">Enchères</option>
+          <option value="">{t.allSources}</option>
+          <option value="drop">{t.drops}</option>
+          <option value="auction">{t.auctions}</option>
         </select>
         <select value={condition} onChange={(e) => setCondition(e.target.value)} className={selectClass}>
-          <option value="">Tous les états</option>
+          <option value="">{t.allConditions}</option>
           {conditions.map((c) => (
-            <option key={c} value={c}>État {c}</option>
+            <option key={c} value={c}>{t.condition}{c}</option>
           ))}
         </select>
         <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={selectClass}>
-          <option value="recent">Plus récentes</option>
-          <option value="oldest">Plus anciennes</option>
-          <option value="price_desc">Prix décroissant</option>
-          <option value="price_asc">Prix croissant</option>
-          <option value="condition_best">Meilleur état d'abord</option>
-          <option value="condition_worst">Moins bon état d'abord</option>
+          {(Object.keys(t.sort) as SortKey[]).map((k) => (
+            <option key={k} value={k}>{t.sort[k]}</option>
+          ))}
         </select>
       </div>
 
       {error && <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       {loading ? (
-        <p className="text-sm text-gray-500">Chargement…</p>
+        <p className="text-sm text-gray-500">{t.loading}</p>
       ) : (
         <>
           {pager}
           {filtered.length === 0 ? (
-            <p className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-500">Aucune vente ne correspond à votre recherche.</p>
+            <p className="rounded-xl border border-gray-200 bg-white p-6 text-sm text-gray-500">{t.none}</p>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {pageRows.map((r, i) => (
@@ -235,23 +268,23 @@ export const MarketResults: React.FC = () => {
                       }`}
                     >
                       {r.source === 'auction' ? <Gavel className="h-3 w-3" /> : <Rocket className="h-3 w-3" />}
-                      {r.source === 'auction' ? 'Enchère' : 'Drop'}
+                      {r.source === 'auction' ? t.auction : t.drop}
                     </span>
                   </div>
                   <div className="flex flex-1 flex-col gap-1.5 p-4 text-sm">
                     <div className="flex justify-between text-gray-500">
-                      <span>Vendu le {DAY(r.sold_at)}</span>
-                      {r.condition && <span>État {r.condition.replace(/^grade\s*/i, '')}</span>}
+                      <span>{t.soldOn}{DAY(r.sold_at)}</span>
+                      {r.condition && <span>{t.condition}{r.condition.replace(/^grade\s*/i, '')}</span>}
                     </div>
                     <p className="mt-1 text-center text-base font-semibold uppercase tracking-[0.2em] text-gray-900">{r.brand || '—'}</p>
                     <p className="line-clamp-2 min-h-[2.5rem] text-center text-gray-600">{r.title}</p>
                     <div className="mt-auto grid grid-cols-2 border-t border-gray-100 pt-2">
                       <div>
-                        <p className="text-xs uppercase text-gray-400">Prix de départ</p>
+                        <p className="text-xs uppercase text-gray-400">{t.startPrice}</p>
                         <p className="text-base font-medium text-gray-700">{r.source === 'auction' && r.start_price != null ? EUR(r.start_price) : '—'}</p>
                       </div>
                       <div className="text-right">
-                        <p className="text-xs uppercase text-gray-400">Prix final</p>
+                        <p className="text-xs uppercase text-gray-400">{t.finalPrice}</p>
                         <p className="text-lg font-semibold text-gray-900">{EUR(r.final_price)}</p>
                       </div>
                     </div>
@@ -262,7 +295,7 @@ export const MarketResults: React.FC = () => {
           )}
           {filtered.length > 0 && pager}
           {openIndex !== null && (
-            <MarketResultDetail rows={filtered} index={openIndex} onIndexChange={setOpenIndex} onClose={() => setOpenIndex(null)} />
+            <MarketResultDetail lang={lang} rows={filtered} index={openIndex} onIndexChange={setOpenIndex} onClose={() => setOpenIndex(null)} />
           )}
         </>
       )}

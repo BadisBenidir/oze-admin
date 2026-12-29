@@ -461,7 +461,7 @@ const SignupForm: React.FC = () => {
     if (!code.trim()) return;
     setCheckingPromo(true);
     setPromoError(null);
-    const { data, error } = await invokeEdgeFunction<PromoPreview>('b2b-signup', { action: 'promo', plan: planId, code: code.trim() });
+    const { data, error } = await invokeEdgeFunction<PromoPreview>('b2b-signup', { action: 'promo', plan: planId, code: code.trim(), lang });
     setCheckingPromo(false);
     if (data?.code) {
       setPromo(data);
@@ -772,7 +772,7 @@ const SignupForm: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-xs text-gray-500">
-                      {promo && promo.label.endsWith('chaque mois')
+                      {promo && (promo.label.endsWith('chaque mois') || promo.label.endsWith('every month'))
                         ? t.thenMonthly(dueToday, PERIOD)
                         : promo
                         ? t.thenAfterPromo(plan.price, PERIOD)

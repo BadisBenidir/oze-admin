@@ -28,6 +28,7 @@ import {
   handleSubscriptionCheckout,
   handleSubscriptionInvoicePaid,
   handleSubscriptionPaymentFailed,
+  customerLang,
 } from './subscriptions.ts';
 import { recordSubscriptionInvoice } from '../_shared/subscriptionPayments.ts';
 import { joinMetadata } from '../_shared/stripeMetadata.ts';
@@ -142,7 +143,8 @@ Deno.serve(async (req: Request) => {
   // Échéance d'abonnement refusée : email à l'abonné (premier échec et dernier essai).
   if (event.type === 'invoice.payment_failed') {
     try {
-      return await handleSubscriptionPaymentFailed(await loadInvoice(), supabaseUrl, serviceRoleKey);
+      const failedInvoice = await loadInvoice();
+      return await handleSubscriptionPaymentFailed(failedInvoice, supabaseUrl, serviceRoleKey, await customerLang(stripe, failedInvoice.customer));
     } catch (err) {
       console.error(`${LOG_PREFIX} Erreur échec de paiement (${event.id}):`, err instanceof Error ? err.message : err);
       return new Response(JSON.stringify({ received: true }), { status: 200 });
@@ -168,7 +170,7 @@ Deno.serve(async (req: Request) => {
       console.error(`${LOG_PREFIX} Enregistrement paiement membre (${event.id}):`, err instanceof Error ? err.message : err);
     }
     try {
-      return await handleSubscriptionInvoicePaid(invoice, supabaseUrl, serviceRoleKey);
+      return await handleSubscriptionInvoicePaid(invoice, supabaseUrl, serviceRoleKey, await customerLang(stripe, invoice.customer));
     } catch (err) {
       console.error(`${LOG_PREFIX} Erreur facture payée (${event.id}):`, err instanceof Error ? err.message : err);
       return new Response(JSON.stringify({ received: true }), { status: 200 });

@@ -25,6 +25,23 @@ const json = (body: unknown, status = 200) =>
 const PLAN_LABEL: Record<string, string> = { drops: 'Pass Drops', revendeur: 'Pass Revendeur' };
 const RESUME_URL = 'https://b2b.ozeparis.com/inscription/reprendre';
 const RESUME_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const PLAN_LABEL_EN: Record<string, string> = { drops: 'Drops Pass', revendeur: 'Reseller Pass' };
+
+/** Langue de l'inscription : celle de sa session Stripe (landing en anglais → 'en'). */
+async function signupLang(sessionId: string | null): Promise<'fr' | 'en'> {
+  const key = Deno.env.get('STRIPE_SECRET_KEY');
+  if (!key || !sessionId?.startsWith('cs_')) return 'fr';
+  try {
+    const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    if (!res.ok) return 'fr';
+    const session = await res.json();
+    return session?.locale === 'en' ? 'en' : 'fr';
+  } catch {
+    return 'fr';
+  }
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -48,7 +65,7 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const { data: signups } = await admin
       .from('b2b_pending_signups')
-      .select('id, email, first_name, plan, status, created_at, reminder_count')
+      .select('id, email, first_name, plan, status, created_at, reminder_count, stripe_session_id')
       .in('id', ids)
       .eq('status', 'pending');
     const rows = signups || [];
@@ -65,7 +82,9 @@ Deno.serve(async (req: Request) => {
         expired.push(s.email);
         continue;
       }
-      await sendAbandonedSignupEmail(s.email, s.first_name ?? null, PLAN_LABEL[s.plan] || 'Club B2B', `${RESUME_URL}?id=${s.id}`);
+      const lang = await signupLang(s.stripe_session_id ?? null);
+      const planName = lang === 'en' ? PLAN_LABEL_EN[s.plan] || 'B2B Club' : PLAN_LABEL[s.plan] || 'Club B2B';
+      await sendAbandonedSignupEmail(s.email, s.first_name ?? null, planName, `${RESUME_URL}?id=${s.id}`, lang);
       await admin
         .from('b2b_pending_signups')
         .update({ last_reminded_at: new Date().toISOString(), reminder_count: (s.reminder_count || 0) + 1 })

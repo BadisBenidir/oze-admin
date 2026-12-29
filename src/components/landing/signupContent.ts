@@ -199,11 +199,11 @@ const EN: SignupText = {
     promoPh: 'Promo code',
     apply: 'Apply',
     acceptBefore: 'I accept the ',
-    acceptLink: 'B2B terms of sale (in French)',
+    acceptLink: 'B2B terms of sale',
     acceptAfter:
       ' and the commitment-free monthly subscription, which I can cancel at any time from my profile. I ask for immediate access to the Club, before the end of my 14-day withdrawal period, and acknowledge that if I withdraw, I will have to pay the share of the pass corresponding to the period already elapsed.',
     dataBefore: 'Your data is processed in accordance with our ',
-    dataLink: 'privacy policy (in French)',
+    dataLink: 'privacy policy',
     saving: 'Saving…',
     pay: 'Subscribe and pay — ',
     redirect: 'You will be redirected to Stripe to pay for your subscription.',

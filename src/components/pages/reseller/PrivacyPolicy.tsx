@@ -145,7 +145,7 @@ export const PrivacyPolicy: React.FC = () => {
           <Section title="8. Cookies">
             <p>
               Le portail utilise uniquement des cookies et technologies de stockage strictement nécessaires à son
-              fonctionnement (authentification, maintien de la session). Ils ne nécessitent pas votre consentement.
+              fonctionnement (authentification, maintien de la session, mémorisation de la langue choisie). Ils ne nécessitent pas votre consentement.
             </p>
             <p>
               Les pages publiques (accueil et inscription) utilisent par ailleurs la mesure d'audience Vercel Web

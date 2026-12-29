@@ -9,11 +9,10 @@ import ResellerApp from './apps/ResellerApp';
 import { B2BLanding } from './components/landing/B2BLanding';
 import { B2BSignup } from './components/landing/B2BSignup';
 import { PublicMarketResults } from './components/landing/PublicMarketResults';
+import { PublicLegalPage } from './components/landing/PublicLegalPage';
 import { PreviewLinkPage, getPreviewToken } from './components/landing/PreviewLinkPage';
 import { InstagramOrderPage, getInstagramOrderToken } from './components/instagram/InstagramOrderPage';
 import { isLandingHost } from './components/landing/plans';
-import { Terms } from './components/pages/reseller/Terms';
-import { PrivacyPolicy } from './components/pages/reseller/PrivacyPolicy';
 
 // La landing publique et l'inscription vivent sur leur propre domaine,
 // b2b.ozeparis.com (même build, même projet Vercel) : pro.ozeparis.com reste
@@ -115,25 +114,11 @@ function App() {
     }
     // Lien "CGV / Mentions légales" du pied de la landing : lisible sans compte.
     if (window.location.pathname === '/cgv' || window.location.pathname === '/cgv/') {
-      return (
-        <div className="min-h-screen bg-gray-50">
-          <div className="max-w-4xl mx-auto px-4 pt-6">
-            <a href="/" className="text-sm text-gray-500 hover:text-gray-900">← Retour</a>
-          </div>
-          <Terms />
-        </div>
-      );
+      return <PublicLegalPage kind="terms" />;
     }
     // Politique de confidentialité : même modèle que /cgv, lisible sans compte.
     if (window.location.pathname === '/confidentialite' || window.location.pathname === '/confidentialite/') {
-      return (
-        <div className="min-h-screen bg-gray-50">
-          <div className="max-w-4xl mx-auto px-4 pt-6">
-            <a href="/" className="text-sm text-gray-500 hover:text-gray-900">← Retour</a>
-          </div>
-          <PrivacyPolicy />
-        </div>
-      );
+      return <PublicLegalPage kind="privacy" />;
     }
   }
 

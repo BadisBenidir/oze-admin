@@ -27,8 +27,20 @@ interface Detail {
   session: string | null;
 }
 
-const EUR = (n: number) => (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €';
-const DAY = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
+const TXT = {
+  fr: {
+    soldDate: 'Date de vente', auctionSale: 'Vente aux enchères', model: 'Modèle', brand: 'Marque', category: 'Catégorie',
+    reference: 'Référence', material: 'Matière', colors: 'Couleurs', title: 'Détail de la vente', first: 'Première vente',
+    prev: 'Vente précédente', next: 'Vente suivante', last: 'Dernière vente', close: 'Fermer', auction: 'Enchère', drop: 'Drop',
+    sold: 'Vendu', condition: 'État', startPrice: 'Prix de départ', finalPrice: 'Prix final', remarks: 'Remarques', loading: 'Chargement…',
+  },
+  en: {
+    soldDate: 'Sale date', auctionSale: 'Auction', model: 'Model', brand: 'Brand', category: 'Category',
+    reference: 'Reference', material: 'Material', colors: 'Colours', title: 'Sale details', first: 'First sale',
+    prev: 'Previous sale', next: 'Next sale', last: 'Last sale', close: 'Close', auction: 'Auction', drop: 'Drop',
+    sold: 'Sold', condition: 'Grade', startPrice: 'Starting price', finalPrice: 'Final price', remarks: 'Notes', loading: 'Loading…',
+  },
+};
 
 const colorsText = (colors: unknown): string | null => {
   if (!Array.isArray(colors) || colors.length === 0) return null;
@@ -36,6 +48,8 @@ const colorsText = (colors: unknown): string | null => {
 };
 
 interface Props {
+  /** Page publique /ventes en anglais ; français par défaut (espace pro). */
+  lang?: 'fr' | 'en';
   rows: MarketResultRow[];
   index: number;
   onIndexChange: (index: number) => void;
@@ -48,7 +62,14 @@ interface Props {
  * (get_market_result_detail, 0250). Flèches pour passer à la vente
  * précédente / suivante de la liste filtrée.
  */
-export const MarketResultDetail: React.FC<Props> = ({ rows, index, onIndexChange, onClose }) => {
+export const MarketResultDetail: React.FC<Props> = ({ lang = 'fr', rows, index, onIndexChange, onClose }) => {
+  const t = TXT[lang];
+  const EUR = (n: number) =>
+    lang === 'en'
+      ? `€${(Number(n) || 0).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+      : (Number(n) || 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €';
+  const DAY = (iso: string) =>
+    new Date(iso).toLocaleDateString(lang === 'en' ? 'en-GB' : 'fr-FR', { day: '2-digit', month: 'long', year: 'numeric' });
   const row = rows[index];
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -102,39 +123,39 @@ export const MarketResultDetail: React.FC<Props> = ({ rows, index, onIndexChange
 
   const navButton = 'flex h-9 w-9 items-center justify-center rounded-md bg-gray-800 text-white hover:bg-gray-700 disabled:opacity-30';
   const infoRows: [string, React.ReactNode][] = [
-    ['Date de vente', DAY(row.sold_at)],
-    ...(isAuction && detail?.session ? [['Vente aux enchères', detail.session] as [string, React.ReactNode]] : []),
-    ['Modèle', row.title || '—'],
-    ['Marque', <span className="uppercase tracking-[0.2em]">{row.brand || '—'}</span>],
-    ['Catégorie', row.category || '—'],
-    ['Référence', detail?.reference || '—'],
-    ...(detail?.material ? [['Matière', detail.material] as [string, React.ReactNode]] : []),
-    ...(colorsText(detail?.colors) ? [['Couleurs', colorsText(detail?.colors)] as [string, React.ReactNode]] : []),
+    [t.soldDate, DAY(row.sold_at)],
+    ...(isAuction && detail?.session ? [[t.auctionSale, detail.session] as [string, React.ReactNode]] : []),
+    [t.model, row.title || '—'],
+    [t.brand, <span className="uppercase tracking-[0.2em]">{row.brand || '—'}</span>],
+    [t.category, row.category || '—'],
+    [t.reference, detail?.reference || '—'],
+    ...(detail?.material ? [[t.material, detail.material] as [string, React.ReactNode]] : []),
+    ...(colorsText(detail?.colors) ? [[t.colors, colorsText(detail?.colors)] as [string, React.ReactNode]] : []),
   ];
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-2 sm:p-6" onClick={onClose}>
       <div className="relative w-full max-w-6xl rounded-xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl bg-gray-100 px-4 py-2.5">
-          <h3 className="text-base font-semibold text-gray-900">Détail de la vente</h3>
+          <h3 className="text-base font-semibold text-gray-900">{t.title}</h3>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => onIndexChange(0)} disabled={index === 0} className={navButton} title="Première vente">
+            <button type="button" onClick={() => onIndexChange(0)} disabled={index === 0} className={navButton} title={t.first}>
               <ChevronsLeft className="h-4 w-4" />
             </button>
-            <button type="button" onClick={() => onIndexChange(index - 1)} disabled={index === 0} className={navButton} title="Vente précédente">
+            <button type="button" onClick={() => onIndexChange(index - 1)} disabled={index === 0} className={navButton} title={t.prev}>
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="px-3 text-sm text-gray-700">
               {index + 1} / {rows.length}
             </span>
-            <button type="button" onClick={() => onIndexChange(index + 1)} disabled={index >= rows.length - 1} className={navButton} title="Vente suivante">
+            <button type="button" onClick={() => onIndexChange(index + 1)} disabled={index >= rows.length - 1} className={navButton} title={t.next}>
               <ChevronRight className="h-4 w-4" />
             </button>
-            <button type="button" onClick={() => onIndexChange(rows.length - 1)} disabled={index >= rows.length - 1} className={navButton} title="Dernière vente">
+            <button type="button" onClick={() => onIndexChange(rows.length - 1)} disabled={index >= rows.length - 1} className={navButton} title={t.last}>
               <ChevronsRight className="h-4 w-4" />
             </button>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-200" title="Fermer">
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-200" title={t.close}>
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -186,19 +207,19 @@ export const MarketResultDetail: React.FC<Props> = ({ rows, index, onIndexChange
 
           <div className="space-y-4">
             <div className="grid grid-cols-3 overflow-hidden rounded-lg border border-gray-200">
-              <div className={`px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] ${isAuction ? 'bg-violet-200 text-violet-900' : 'bg-gray-300 text-gray-900'}`}>{isAuction ? 'Enchère' : 'Drop'}</div>
+              <div className={`px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] ${isAuction ? 'bg-violet-200 text-violet-900' : 'bg-gray-300 text-gray-900'}`}>{isAuction ? t.auction : t.drop}</div>
               <div className="bg-amber-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-amber-900">{row.category || '—'}</div>
-              <div className="bg-rose-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-rose-800">Vendu</div>
+              <div className="bg-rose-200 px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] text-rose-800">{t.sold}</div>
               <div className="bg-white px-4 py-3">
-                <p className="text-[11px] font-medium uppercase tracking-[0.15em] text-gray-500">État</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.15em] text-gray-500">{t.condition}</p>
                 <p className="mt-1 text-2xl font-semibold tracking-tight text-gray-900">{condition}</p>
               </div>
               <div className="border-l border-gray-200 bg-sky-100 px-4 py-3 text-sky-900">
-                <p className="text-[11px] font-medium uppercase tracking-[0.15em] opacity-70">Prix de départ</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.15em] opacity-70">{t.startPrice}</p>
                 <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{isAuction && row.start_price != null ? EUR(row.start_price) : '—'}</p>
               </div>
               <div className="border-l border-gray-200 bg-indigo-100 px-4 py-3 text-indigo-900">
-                <p className="text-[11px] font-medium uppercase tracking-[0.15em] opacity-70">Prix final</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.15em] opacity-70">{t.finalPrice}</p>
                 <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{EUR(row.final_price)}</p>
               </div>
             </div>
@@ -212,8 +233,8 @@ export const MarketResultDetail: React.FC<Props> = ({ rows, index, onIndexChange
                   </tr>
                 ))}
                 <tr className="border border-gray-200">
-                  <th className="w-40 bg-gray-50 px-3 py-2 text-left align-top font-medium text-gray-600">Remarques</th>
-                  <td className="whitespace-pre-line px-3 py-2 text-gray-900">{loading ? 'Chargement…' : remarks || '—'}</td>
+                  <th className="w-40 bg-gray-50 px-3 py-2 text-left align-top font-medium text-gray-600">{t.remarks}</th>
+                  <td className="whitespace-pre-line px-3 py-2 text-gray-900">{loading ? t.loading : remarks || '—'}</td>
                 </tr>
               </tbody>
             </table>
@@ -237,7 +258,7 @@ export const MarketResultDetail: React.FC<Props> = ({ rows, index, onIndexChange
               setLightbox(false);
             }}
             className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-            title="Fermer"
+            title={t.close}
           >
             <X className="h-6 w-6" />
           </button>
