@@ -39,6 +39,8 @@ export async function createSubscriptionCheckout(
     couponId?: string;
     /** Coupon des mois suivants (code « prix fixe », 0238) : posé par le webhook après le 1er paiement. */
     nextCouponId?: string;
+    /** Langue de la page de paiement Stripe (landing en anglais) ; français par défaut. */
+    locale?: 'fr' | 'en';
   },
 ): Promise<{ url: string; sessionId: string }> {
   if (!params.resellerId && !params.signupId) throw new Error('resellerId ou signupId requis');
@@ -71,7 +73,7 @@ export async function createSubscriptionCheckout(
     client_reference_id: params.resellerId ?? params.signupId,
     metadata,
     subscription_data: { metadata },
-    locale: 'fr',
+    locale: params.locale ?? 'fr',
     // Codes promo gérés dans l'admin (club_promo_codes, 0192), saisis sur notre
     // page : jamais de champ « code promo » sur la page Stripe.
     ...(params.couponId ? { discounts: [{ coupon: params.couponId }] } : {}),

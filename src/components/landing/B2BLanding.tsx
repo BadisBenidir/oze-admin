@@ -15,9 +15,11 @@ import encheresImg from './assets/encheres.webp';
 import logo from './assets/logo_oze_paris_b2b.png';
 import logoWhite from './assets/logo_oze_paris_b2b_white.png';
 import {
-  PERIOD, DISCORD_URL, WHATSAPP_NUMBER, WHATSAPP_DISPLAY, SUPPORT_EMAIL, AGENT_URL, PLANS, signupUrl, LOGIN_URL, type Plan, type SignupPlanId,
-  isBeforePriceIncrease, PRICE_INCREASE_DEADLINE,
+  DISCORD_URL, WHATSAPP_NUMBER, WHATSAPP_DISPLAY, SUPPORT_EMAIL, signupUrl, LOGIN_URL, type Plan, type SignupPlanId,
+  isBeforePriceIncrease, PRICE_INCREASE_DEADLINE, plansFor, periodFor, agentUrlFor,
 } from './plans';
+import { useLang, LangSwitch, type Lang } from './i18n';
+import { LANDING, type LandingText } from './landingContent';
 
 /** Annonce de la hausse des prix : temps restant avant le 31/12/2026 23:59:59 (Paris), mis à jour chaque seconde ; null une fois passé. */
 const usePriceIncreaseCountdown = () => {
@@ -34,10 +36,11 @@ const usePriceIncreaseCountdown = () => {
 };
 type Countdown = NonNullable<ReturnType<typeof usePriceIncreaseCountdown>>;
 const pad2 = (n: number) => String(n).padStart(2, '0');
-const countdownShort = (c: Countdown) => (c.days > 0 ? `${c.days} j ${pad2(c.hours)} h ${pad2(c.minutes)} min` : `${pad2(c.hours)} h ${pad2(c.minutes)} min ${pad2(c.seconds)} s`);
+const countdownShort = (c: Countdown, u: LandingText['countdown']['units']) =>
+  c.days > 0 ? `${c.days} ${u.d} ${pad2(c.hours)} ${u.h} ${pad2(c.minutes)} ${u.m}` : `${pad2(c.hours)} ${u.h} ${pad2(c.minutes)} ${u.m} ${pad2(c.seconds)} ${u.s}`;
 
 /** Barre fixe en haut de page : hausse des prix + compte à rebours, renvoie vers les offres. */
-const PriceIncreaseBar: React.FC<{ countdown: Countdown; onClick: () => void }> = ({ countdown, onClick }) => (
+const PriceIncreaseBar: React.FC<{ countdown: Countdown; onClick: () => void; t: LandingText }> = ({ countdown, onClick, t }) => (
   <button
     type="button"
     onClick={onClick}
@@ -45,33 +48,33 @@ const PriceIncreaseBar: React.FC<{ countdown: Countdown; onClick: () => void }> 
   >
     <Clock className="hidden h-4 w-4 flex-shrink-0 sm:block" />
     <span>
-      <strong className="font-semibold">Hausse des prix le 1er janvier</strong>
-      <span className="hidden sm:inline"> · garde ton tarif actuel en t'abonnant avant</span>
-      {' · '}plus que <strong className="font-semibold tabular-nums">{countdownShort(countdown)}</strong>
+      <strong className="font-semibold">{t.countdown.barTitle}</strong>
+      <span className="hidden sm:inline">{t.countdown.barSub}</span>
+      {' · '}{t.countdown.barLeft} <strong className="font-semibold tabular-nums">{countdownShort(countdown, t.countdown.units)}</strong>
     </span>
     <span className="hidden items-center gap-1 whitespace-nowrap underline underline-offset-2 sm:inline-flex">
-      J'en profite <ArrowRight className="h-3.5 w-3.5" />
+      {t.countdown.barCta} <ArrowRight className="h-3.5 w-3.5" />
     </span>
   </button>
 );
 
 /** Encart au-dessus des pass : compte à rebours détaillé et prix avant / après. */
-const PriceIncreaseNotice: React.FC<{ countdown: Countdown }> = ({ countdown }) => (
+const PriceIncreaseNotice: React.FC<{ countdown: Countdown; t: LandingText; plans: Plan[] }> = ({ countdown, t, plans }) => (
   <div className="mx-auto mt-8 max-w-3xl overflow-hidden rounded-2xl bg-white text-gray-900 shadow-2xl ring-1 ring-white/20 sm:mt-10 sm:rounded-3xl">
     <div className="bg-neutral-950 px-4 py-2 text-center text-[11px] font-semibold uppercase tracking-[0.25em] text-white/80 sm:text-xs">
-      Derniers jours au tarif actuel
+      {t.countdown.noticeEyebrow}
     </div>
     <div className="px-4 py-5 text-center sm:px-8 sm:py-7">
-      <p className="text-xl font-semibold tracking-tight sm:text-3xl">Les prix augmentent le 1er janvier 2027</p>
+      <p className="text-xl font-semibold tracking-tight sm:text-3xl">{t.countdown.noticeTitle}</p>
       <p className="mt-1.5 text-sm text-gray-600 sm:text-base">
-        Abonne-toi avant pour <strong className="text-gray-900">garder ton tarif actuel</strong>.
+        {t.countdown.noticeTextBefore}<strong className="text-gray-900">{t.countdown.noticeTextStrong}</strong>{t.countdown.noticeTextAfter}
       </p>
       <div className="mx-auto mt-5 grid max-w-md grid-cols-4 gap-2 sm:gap-3">
         {([
-          [countdown.days, 'jours'],
-          [countdown.hours, 'heures'],
-          [countdown.minutes, 'min'],
-          [countdown.seconds, 's'],
+          [countdown.days, t.countdown.bigUnits[0]],
+          [countdown.hours, t.countdown.bigUnits[1]],
+          [countdown.minutes, t.countdown.bigUnits[2]],
+          [countdown.seconds, t.countdown.bigUnits[3]],
         ] as const).map(([value, label]) => (
           <div key={label} className="rounded-xl bg-neutral-950 py-2.5 text-white sm:py-3">
             <p className="text-2xl font-semibold tabular-nums leading-none sm:text-4xl">{pad2(value)}</p>
@@ -80,15 +83,15 @@ const PriceIncreaseNotice: React.FC<{ countdown: Countdown }> = ({ countdown }) 
         ))}
       </div>
       <div className="mx-auto mt-5 grid max-w-md grid-cols-2 gap-2 text-left text-xs sm:gap-3 sm:text-sm">
-        {PLANS.filter((pl) => pl.price && pl.nextPrice).map((pl) => (
+        {plans.filter((pl) => pl.price && pl.nextPrice).map((pl) => (
           <div key={pl.id} className="rounded-xl border border-gray-200 px-3 py-2">
             <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-gray-500 sm:text-[11px]">{pl.name}</p>
             <p className="mt-0.5">
               <span className="font-semibold">{pl.price}</span>
-              <span className="text-gray-400"> aujourd'hui</span>
+              <span className="text-gray-400">{t.countdown.today}</span>
             </p>
             <p className="text-gray-900">
-              <span className="font-semibold">{pl.nextPrice}</span> dès le 1er janvier
+              <span className="font-semibold">{pl.nextPrice}</span>{t.countdown.fromJan}
             </p>
           </div>
         ))}
@@ -106,165 +109,21 @@ const PriceIncreaseNotice: React.FC<{ countdown: Countdown }> = ({ countdown }) 
  *
  * Offres, prix et réglages Vercel : voir ./plans.ts.
  */
+// Textes : landingContent.ts (FR / EN). Ici seulement la mise en page des sections.
 // Pas de lien « Tarifs » : le bouton « Rejoindre le Club » du header y mène déjà.
-const NAV = [
-  { id: 'solutions', label: 'Solutions' },
-  { id: 'drops', label: 'Drops' },
-  { id: 'encheres', label: 'Enchères' },
-  { id: 'sourcing', label: 'Sourcing' },
-  { id: 'ventes', label: 'Ventes' },
-  { id: 'faq', label: 'FAQ' },
-];
-
-// Sections détaillées (texte + aperçu). `image` : capture de la plateforme à ajouter
-// dans ./assets puis importer.
 // layout : 'wide' = texte centré + capture pleine largeur, 'split' = texte et capture côte à côte,
 // 'text' = texte seul centré, avec ses étapes clés (`steps`).
-const FEATURES: {
-  id: string;
-  layout: 'wide' | 'split' | 'text';
-  eyebrow: string;
-  title: string;
-  titleBold: string;
-  text: string;
-  cta: { label: string; href?: string };
-  image?: string;
-  steps?: { title: string; text: string }[];
-}[] = [
-  {
-    id: 'drops',
-    layout: 'wide',
-    eyebrow: 'Drops & Catalogue',
-    title: 'Des arrivages réguliers,',
-    titleBold: 'à l\'unité',
-    text: 'Chaque drop met en ligne de nouvelles pièces sélectionnées, avec grade et état détaillés. Achetez à l\'unité, sans minimum : vos pièces restent sur votre compte et vous demandez une expédition groupée quand vous le souhaitez.',
-    cta: { label: 'Accéder au catalogue' },
-    image: dropsImg,
-  },
-  {
-    id: 'encheres',
-    layout: 'split',
-    eyebrow: 'Enchères',
-    title: 'Des enchères privées,',
-    titleBold: 'dès 0€',
-    text: 'Des sessions réservées aux membres, entre professionnels uniquement. Les lots démarrent à 0€ : c\'est le marché qui fixe le prix. Le calendrier des prochaines sessions est visible dans votre espace, et les lots remportés se règlent sous 24h.',
-    cta: { label: 'Participer aux enchères' },
-    image: encheresImg,
-  },
-  {
-    id: 'sourcing',
-    layout: 'text',
-    eyebrow: 'Sourcing sur mesure',
-    title: 'Vos pièces cibles,',
-    titleBold: 'sourcées pour vous',
-    text: 'Pour les budgets importants, un accompagnement de A à Z : vous fixez l\'enveloppe et les modèles recherchés, nous chassons les pièces et vous les validez une par une avant achat.',
-    // Sans href : descend vers la section d'adhésion (#tarifs), comme les autres boutons.
-    cta: { label: 'Lancer une mission' },
-    steps: [
-      { title: 'Vous fixez le budget', text: 'Une enveloppe allouée, vos modèles cibles, vos critères de grade et d\'état.' },
-      { title: 'On sélectionne avec vous', text: 'Chaque pièce repérée vous est proposée et validée une par une, avant achat.' },
-      { title: 'Un accompagnateur dédié', text: 'Un interlocuteur unique, joignable en direct, et un reporting complet du budget engagé.' },
-    ],
-  },
+const FEATURE_LAYOUT: { id: string; layout: 'wide' | 'split' | 'text'; image?: string }[] = [
+  { id: 'drops', layout: 'wide', image: dropsImg },
+  { id: 'encheres', layout: 'split', image: encheresImg },
+  // Sans image ni lien : le bouton descend vers la section d'adhésion (#tarifs).
+  { id: 'sourcing', layout: 'text' },
 ];
 
-const PILLARS = [
-  {
-    id: 'catalogue',
-    icon: LayoutGrid,
-    tag: 'Catalogue',
-    title: 'Drops & Catalogue B2B',
-    text: 'Nouveaux arrivages réguliers, sélection rigoureuse des grades et des états, achat à l\'unité sans quantité minimale imposée.',
-    points: [
-      'Achat à l\'unité, sans minimum de commande',
-      'Grade et état détaillés sur chaque pièce',
-      'Pièces gardées sur votre compte, expédition groupée quand vous voulez',
-      'Paiement par carte ou portefeuille B2B',
-    ],
-    featured: false,
-  },
-  {
-    id: 'encheres',
-    icon: Gavel,
-    tag: 'Dès 0€',
-    title: 'Enchères B2B exclusives',
-    text: 'Sessions privées réservées aux membres, avec des pièces très demandées mises en vente à partir de 0€.',
-    points: [
-      'Prix de départ à 0€ sur les lots',
-      'Sessions privées, entre professionnels uniquement',
-      'Calendrier des prochaines sessions dans votre espace',
-      'Lots remportés à régler sous 24h',
-    ],
-    featured: true,
-  },
-  {
-    id: 'sourcing-sur-mesure',
-    icon: PackageSearch,
-    tag: 'Sur mesure',
-    title: 'Sourcing sur mesure',
-    text: 'Vous allouez un budget, nous sélectionnons les pièces une par une avec vous, en contact direct avec votre accompagnateur dédié.',
-    points: [
-      'Budget alloué selon vos objectifs',
-      'Chaque pièce validée avec vous avant achat',
-      'Un accompagnateur dédié, joignable en direct',
-      'Reporting complet du budget engagé',
-    ],
-    featured: false,
-  },
-];
-
-const STEPS = [
-  { title: 'Souscrivez à votre pass revendeur', text: 'Adhésion en ligne, en quelques minutes.' },
-  { title: 'Accédez au catalogue privé', text: 'Catalogue, drops et calendrier des prochaines enchères, instantanément.' },
-  { title: 'Commandez, expédiez quand vous voulez', text: 'Vos pièces vous attendent : demandez une livraison groupée dès que vous le souhaitez.' },
-];
-
-const FAQ = [
-  {
-    q: 'Comment l\'authenticité des pièces est-elle garantie ?',
-    short: 'L\'authenticité est-elle garantie ?',
-    a: 'Chaque pièce passe par un triple contrôle : d\'abord directement dans les maisons de vente japonaises, avant la vente ; ensuite chez nos partenaires au Japon, qui nous les expédient ; enfin chez nous, dans nos locaux, à leur arrivée. Vous pouvez en plus demander un certificat Entrupy : un certificat numérique d\'authenticité, infalsifiable, rattaché à la pièce.',
-  },
-  {
-    q: 'Comment se passent les livraisons ?',
-    short: 'Comment se passent les livraisons ?',
-    a: 'Vos pièces partent directement du Japon jusqu\'à nos locaux, où nous les authentifions et les contrôlons. Une fois ce contrôle terminé, elles vous attendent sur votre compte : vous demandez la livraison quand vous le souhaitez, et la réglez à ce moment-là. Vous pouvez aussi attendre que d\'autres commandes arrivent chez nous pour demander un envoi groupé, en un seul colis.',
-  },
-  {
-    q: 'Quels moyens de paiement sont acceptés ?',
-    short: 'Quels moyens de paiement ?',
-    a: 'Carte bancaire (paiement sécurisé Stripe), solde de votre portefeuille B2B, ou une combinaison des deux. Le portefeuille se recharge par carte ou par virement : par virement, 5 € offerts pour chaque tranche de 100 € reçue (à partir de 100 €). Une commande n\'est confirmée qu\'après encaissement effectif. Les lots remportés aux enchères sont à régler sous 24h, sous peine d\x27une pénalité de retard de 5 % du prix du lot par jour.',
-  },
-  {
-    q: 'Y a-t-il des remises pour les commandes en volume ?',
-    short: 'Des remises sur le volume ?',
-    a: 'Oui, elles s\'appliquent automatiquement : -5 % dès 5 articles et -10 % dès 10 articles dans une même commande. Elles se cumulent avec le bonus des recharges par virement.',
-  },
-  {
-    q: 'Que se passe-t-il si une pièce présente un défaut ?',
-    short: 'Et si une pièce a un défaut ?',
-    a: 'Si la pièce présente un défaut qui n\'était signalé ni sur les photos ni dans la description, le retour est entièrement à nos frais et le remboursement est immédiat, sur le solde de votre portefeuille. Un défaut visible sur les photos ou mentionné dans la description ne donne pas lieu à un retour.',
-  },
-  {
-    q: 'Comment fonctionnent les enchères ?',
-    short: 'Comment marchent les enchères ?',
-    a: 'Des sessions privées, réservées aux membres du Pass Revendeur, avec des lots dès 0€. Vous pouvez enchérir au fil de l\'eau ou définir un montant maximum : nous surenchérissons alors automatiquement pour vous, du pas minimal, uniquement si nécessaire. Une enchère placée dans les dernières minutes prolonge le lot, pour que chacun puisse répondre. Un lot remporté est à régler sous 24h ; au-delà, une pénalité de 5 % du prix du lot s\x27applique par jour de retard.',
-  },
-  {
-    q: 'Comment fonctionne le sourcing sur mesure ?',
-    short: 'Comment marche le sourcing ?',
-    a: 'Vous nous confiez un budget et les modèles que vous recherchez. Votre accompagnateur dédié, joignable en direct, repère les pièces et vous les soumet : vous validez chacune d\'elles avant achat. Tout est suivi dans votre espace, avec le détail du budget engagé.',
-  },
-  {
-    q: 'Faut-il être professionnel pour s\'inscrire ?',
-    short: 'Faut-il être professionnel ?',
-    a: 'Le Club s\'adresse aux revendeurs et aux boutiques. À votre premier achat, vous déclarez votre statut dans votre profil (particulier, entreprise individuelle ou société) : il détermine les mentions légales de vos factures.',
-  },
-  {
-    q: 'Puis-je changer de pass ou résilier ?',
-    short: 'Changer de pass ou résilier ?',
-    a: 'Oui, les deux pass sont sans engagement. Vous pouvez passer du Pass Drops au Pass Revendeur à tout moment depuis votre profil : seule la différence au prorata du mois en cours est prélevée. En cas de résiliation, votre accès reste ouvert jusqu\'à la fin du mois payé, et vous retrouvez votre espace intact si vous vous réabonnez.',
-  },
+const PILLAR_LAYOUT = [
+  { id: 'catalogue', icon: LayoutGrid, featured: false },
+  { id: 'encheres', icon: Gavel, featured: true },
+  { id: 'sourcing-sur-mesure', icon: PackageSearch, featured: false },
 ];
 
 const scrollTo = (id: string) => {
@@ -286,7 +145,7 @@ const ARTICLE_IMAGES = Object.values(
  * -50 %, ce qui donne un raccord invisible. Sans animation
  * (prefers-reduced-motion), le bandeau devient simplement défilable à la main.
  */
-const ArticlesMarquee: React.FC = () => (
+const ArticlesMarquee: React.FC<{ alt: string }> = ({ alt }) => (
   <div
     className="oze-marquee group relative mt-8 overflow-x-hidden motion-reduce:overflow-x-auto"
     style={{
@@ -304,7 +163,7 @@ const ArticlesMarquee: React.FC = () => (
         <img
           key={i}
           src={src}
-          alt={i < ARTICLE_IMAGES.length ? 'Exemple de pièce du catalogue B2B' : ''}
+          alt={i < ARTICLE_IMAGES.length ? alt : ''}
           aria-hidden={i >= ARTICLE_IMAGES.length}
           // Taille fixe réservée et chargement immédiat (~300 Ko en tout) : une image qui
           // apparaît en cours de route changerait la largeur de la bande et ferait sauter l'animation.
@@ -332,8 +191,10 @@ const WhatsAppIcon: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
-const PlanCard: React.FC<{ plan: Plan; showNextPrice?: boolean }> = ({ plan, showNextPrice }) => {
+const PlanCard: React.FC<{ plan: Plan; showNextPrice?: boolean; t: LandingText; lang: Lang }> = ({ plan, showNextPrice, t, lang }) => {
   const { name, pitch, price, nextPrice, featured, badge, intro, features, agent } = plan;
+  const PERIOD = periodFor(lang);
+  const AGENT_URL = agentUrlFor(lang);
   // Les pass souscrivables passent d'abord par /inscription (infos du compte), qui redirige ensuite vers Stripe.
   const href = agent ? AGENT_URL : signupUrl(plan.id as SignupPlanId);
   const external = agent && !!WHATSAPP_NUMBER;
@@ -355,21 +216,21 @@ const PlanCard: React.FC<{ plan: Plan; showNextPrice?: boolean }> = ({ plan, sho
         <p className={`text-[11px] font-semibold uppercase tracking-[0.2em] sm:text-xs ${muted}`}>{name}</p>
         <p className="flex items-baseline gap-1.5 sm:mt-4 sm:gap-2">
           <span className="text-xl font-semibold tracking-tight sm:text-4xl">
-            {agent ? 'Sur devis' : price || 'Sur demande'}
+            {agent ? t.plan.quote : price || t.plan.onRequest}
           </span>
           {!agent && price && PERIOD && <span className={`text-xs sm:text-sm ${muted}`}>{PERIOD}</span>}
         </p>
       </div>
       {!agent && price && (
         <p className={`mt-0.5 text-right text-[11px] font-medium sm:mt-1 sm:text-left sm:text-xs ${featured ? 'text-white/70' : 'text-gray-500'}`}>
-          Sans engagement
+          {t.plan.noCommitment}
         </p>
       )}
       {showNextPrice && !agent && price && nextPrice && (
         <p className="mt-2 flex justify-end sm:mt-3 sm:justify-start">
           <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:px-3 sm:text-xs ${featured ? 'bg-white text-black' : 'bg-neutral-950 text-white'}`}>
             <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-            {nextPrice}{PERIOD.replace(/^\s*\/\s*/, '/')} à partir du 1er janvier
+            {nextPrice}{PERIOD.replace(/^\s*\/\s*/, '/')} {t.countdown.badge}
           </span>
         </p>
       )}
@@ -398,7 +259,7 @@ const PlanCard: React.FC<{ plan: Plan; showNextPrice?: boolean }> = ({ plan, sho
       </ul>
       {features.some((f) => !f.included) && (
         <p className={`mt-1.5 text-[11px] sm:hidden ${featured ? 'text-white/40' : 'text-gray-400'}`}>
-          Non inclus : {features.filter((f) => !f.included).map((f) => f.label.toLowerCase()).join(', ')}
+          {t.plan.notIncluded}{features.filter((f) => !f.included).map((f) => f.label.toLowerCase()).join(', ')}
         </p>
       )}
       <a
@@ -415,18 +276,18 @@ const PlanCard: React.FC<{ plan: Plan; showNextPrice?: boolean }> = ({ plan, sho
       >
         {agent ? (
           <>
-            <WhatsAppIcon className="h-4 w-4 sm:h-5 sm:w-5" /> Contacter un agent
+            <WhatsAppIcon className="h-4 w-4 sm:h-5 sm:w-5" /> {t.plan.contactAgent}
           </>
         ) : (
           <>
-            {`Choisir le ${name}`} <ArrowRight className="h-4 w-4" />
+            {t.plan.choose(name)} <ArrowRight className="h-4 w-4" />
           </>
         )}
       </a>
       <p className={`mt-3 hidden text-center text-xs sm:block ${featured ? 'text-white/40' : 'text-gray-400'}`}>
         {agent
-          ? `Réponse sous 24h — ${WHATSAPP_NUMBER ? WHATSAPP_DISPLAY : SUPPORT_EMAIL}`
-          : 'Paiement sécurisé par Stripe'}
+          ? `${t.plan.replyWithin}${WHATSAPP_NUMBER ? WHATSAPP_DISPLAY : SUPPORT_EMAIL}`
+          : t.plan.securePayment}
       </p>
     </div>
   );
@@ -454,6 +315,11 @@ const FaqItem: React.FC<{ q: string; short: string; a: string }> = ({ q, short, 
 };
 
 export const B2BLanding: React.FC = () => {
+  const lang = useLang();
+  const t = LANDING[lang];
+  const plans = plansFor(lang);
+  const AGENT_URL = agentUrlFor(lang);
+  const NAV = t.nav;
   const countdown = usePriceIncreaseCountdown();
   const beforePriceIncrease = countdown !== null;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -461,11 +327,14 @@ export const B2BLanding: React.FC = () => {
 
   // Titre d'onglet (aussi celui d'index.html, lu par les moteurs de recherche).
   useEffect(() => {
-    document.title = 'Club B2B OZË PARIS — Sourcing luxe pour revendeurs et boutiques';
     // Arrivée depuis une autre page (ex. /#tarifs depuis les résultats de ventes).
     const hash = window.location.hash.slice(1);
     if (hash) setTimeout(() => scrollTo(hash), 300);
   }, []);
+
+  useEffect(() => {
+    document.title = t.meta.title;
+  }, [t]);
 
   // Comme sur le site principal : header transparent sur la photo, blanc une fois le hero (plein écran) dépassé.
   useEffect(() => {
@@ -496,19 +365,19 @@ export const B2BLanding: React.FC = () => {
           transparent ? 'border-b border-transparent bg-transparent' : 'border-b border-gray-100 bg-white'
         }`}
       >
-        {countdown && <PriceIncreaseBar countdown={countdown} onClick={() => handleNav('tarifs')} />}
+        {countdown && <PriceIncreaseBar countdown={countdown} onClick={() => handleNav('tarifs')} t={t} />}
         {/* Mobile : menu à gauche, logo centré, connexion à droite. Desktop : logo, nav, actions. */}
         <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:h-20">
           <button
             className={`-ml-1 p-1 lg:hidden ${transparent ? 'text-white' : 'text-black'}`}
             onClick={() => setMenuOpen((o) => !o)}
-            aria-label="Menu"
+            aria-label={t.header.menu}
           >
             {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
           </button>
           <button
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            aria-label="Haut de page"
+            aria-label={t.header.top}
             className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0"
           >
             <img
@@ -529,11 +398,12 @@ export const B2BLanding: React.FC = () => {
             ))}
           </nav>
           <div className="hidden items-center gap-3 lg:flex">
+            <LangSwitch light={transparent} />
             <button
               onClick={goToLogin}
               className={`px-3 py-2 text-sm transition-colors ${transparent ? 'text-white/85 hover:text-white' : 'text-gray-700 hover:text-black'}`}
             >
-              Se connecter
+              {t.header.login}
             </button>
             <button
               onClick={() => handleNav('tarifs')}
@@ -541,16 +411,19 @@ export const B2BLanding: React.FC = () => {
                 transparent ? 'bg-white text-black hover:bg-gray-100' : 'bg-black text-white hover:bg-gray-800'
               }`}
             >
-              Rejoindre le Club
+              {t.header.join}
             </button>
           </div>
+          <div className="flex items-center gap-2 lg:hidden">
+          <LangSwitch light={transparent} />
           <button
             className={`-mr-1 p-1 lg:hidden ${transparent ? 'text-white' : 'text-black'}`}
             onClick={goToLogin}
-            aria-label="Se connecter"
+            aria-label={t.header.login}
           >
             <UserRound className="h-6 w-6" />
           </button>
+          </div>
         </div>
         {menuOpen && (
           <div className="border-t border-gray-100 bg-white px-4 pb-6 pt-2 lg:hidden">
@@ -561,10 +434,10 @@ export const B2BLanding: React.FC = () => {
             ))}
             <div className="mt-4 flex flex-col gap-3">
               <button onClick={goToLogin} className="rounded-lg border border-gray-900 py-3 text-sm font-medium text-gray-900">
-                Se connecter
+                {t.header.login}
               </button>
               <button onClick={() => handleNav('tarifs')} className="rounded-lg bg-black py-3 text-sm font-medium text-white">
-                Rejoindre le Club
+                {t.header.join}
               </button>
             </div>
           </div>
@@ -578,20 +451,19 @@ export const B2BLanding: React.FC = () => {
         <div className="pointer-events-none absolute inset-0 bg-black/45" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/50" />
         <div className="relative mx-auto max-w-3xl px-4 text-center sm:px-6">
-          <p className="text-xs font-medium uppercase tracking-[0.25em] text-white/70">Espace professionnel</p>
+          <p className="text-xs font-medium uppercase tracking-[0.25em] text-white/70">{t.hero.eyebrow}</p>
           <h1 className="mt-5 text-3xl font-light leading-tight tracking-tight text-white drop-shadow sm:text-5xl md:text-6xl">
-            La plateforme de sourcing luxe pour les <span className="font-semibold">revendeurs et boutiques</span>
+            {t.hero.titleBefore}<span className="font-semibold">{t.hero.titleBold}</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-white/85 drop-shadow sm:text-lg">
-            Accédez à un inventaire exclusif de maroquinerie de seconde main en direct des maisons de vente japonaises,
-            participez à nos sessions d'enchères privées et boostez vos marges.
+            {t.hero.text}
           </p>
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <button
               onClick={() => scrollTo('tarifs')}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-10 py-4 text-base font-semibold text-black transition-colors hover:bg-gray-100 sm:w-auto"
             >
-              Découvrir les offres <ArrowRight className="h-5 w-5" />
+              {t.hero.offers} <ArrowRight className="h-5 w-5" />
             </button>
             {DISCORD_URL && (
               <a
@@ -600,15 +472,15 @@ export const B2BLanding: React.FC = () => {
                 rel="noopener noreferrer"
                 className="inline-flex w-full items-center justify-center gap-3 rounded-xl bg-[#5865F2] px-10 py-4 text-base font-semibold text-white transition-colors hover:bg-[#4752C4] sm:w-auto"
               >
-                <DiscordIcon className="h-5 w-5" /> Rejoindre le Discord
+                <DiscordIcon className="h-5 w-5" /> {t.hero.discord}
               </a>
             )}
           </div>
           <div className="mx-auto mt-14 grid max-w-xl grid-cols-3 divide-x divide-white/25">
             {[
-              { icon: ShieldCheck, value: '100 %', label: 'pièces authentifiées' },
-              { icon: Users, value: '+70', label: 'revendeurs déjà fournis' },
-              { icon: Euro, value: '0', label: 'minimum de commande', iconAfter: true },
+              { icon: ShieldCheck, value: lang === 'en' ? '100%' : '100 %', label: t.hero.stats[0] },
+              { icon: Users, value: '+70', label: t.hero.stats[1] },
+              { icon: Euro, value: '0', label: t.hero.stats[2], iconAfter: true },
             ].map(({ icon: Icon, value, label, iconAfter }) => (
               <div key={label} className="px-2">
                 <div className="flex items-center justify-center gap-1.5 text-2xl font-light leading-none text-white">
@@ -628,13 +500,13 @@ export const B2BLanding: React.FC = () => {
       <section id="solutions" className="scroll-mt-20 py-20 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-medium uppercase tracking-[0.25em] text-gray-500">Nos solutions</p>
+            <p className="text-xs font-medium uppercase tracking-[0.25em] text-gray-500">{t.solutions.eyebrow}</p>
             <h2 className="mt-3 text-2xl font-light tracking-tight sm:text-4xl">
-              Tout ce dont un revendeur a besoin, <span className="font-semibold">au même endroit</span>
+              {t.solutions.titleBefore}<span className="font-semibold">{t.solutions.titleBold}</span>
             </h2>
           </div>
           <div className="mt-10 grid grid-cols-1 gap-4 sm:mt-14 sm:gap-6 lg:grid-cols-3">
-            {PILLARS.map(({ id, icon: Icon, tag, title, text, points, featured }) => (
+            {PILLAR_LAYOUT.map(({ id, icon: Icon, featured }, pi) => { const { tag, title, text, points } = t.pillars[pi]; return (
               <div
                 key={id}
                 className={`relative flex scroll-mt-24 flex-col rounded-2xl p-5 transition-all duration-300 hover:-translate-y-1 sm:rounded-3xl sm:p-10 ${
@@ -677,7 +549,7 @@ export const B2BLanding: React.FC = () => {
                   ))}
                 </ul>
               </div>
-            ))}
+            ); })}
           </div>
         </div>
       </section>
@@ -685,22 +557,21 @@ export const B2BLanding: React.FC = () => {
       {/* APERÇU DU CATALOGUE — bandeau défilant en boucle, une seule rangée */}
       <section className="overflow-hidden border-y border-gray-100 bg-white py-10 sm:py-12">
         <div className="mx-auto max-w-6xl px-4 text-center sm:px-6">
-          <p className="text-xs font-medium uppercase tracking-[0.25em] text-gray-500">Un aperçu du catalogue</p>
+          <p className="text-xs font-medium uppercase tracking-[0.25em] text-gray-500">{t.marquee.eyebrow}</p>
           <h2 className="mt-2 text-xl font-light tracking-tight sm:text-2xl">
-            Des pièces comme celles-ci, <span className="font-semibold">à chaque drop</span>
+            {t.marquee.titleBefore}<span className="font-semibold">{t.marquee.titleBold}</span>
           </h2>
         </div>
-        <ArticlesMarquee />
-        <p className="mt-5 px-4 text-center text-xs text-gray-400">
-          Exemples de pièces déjà proposées aux membres. Catalogue complet et prix réservés aux abonnés.
-        </p>
+        <ArticlesMarquee alt={t.marquee.alt} />
+        <p className="mt-5 px-4 text-center text-xs text-gray-400">{t.marquee.note}</p>
       </section>
 
       {/* VENTES RÉCENTES — dernières pièces vendues, invitation à voir tous les résultats */}
-      <MarketHighlights onJoin={() => scrollTo('tarifs')} />
+      <MarketHighlights onJoin={() => scrollTo('tarifs')} t={t.market} />
 
       {/* DÉTAIL DES 3 SOLUTIONS (cibles des liens Drops / Enchères / Sourcing du header) */}
-      {FEATURES.map((f, i) => {
+      {FEATURE_LAYOUT.map((layout, i) => {
+        const f = { ...layout, ...t.features[i], cta: { label: t.features[i].cta, href: undefined as string | undefined } };
         const centered = f.layout !== 'split';
         const heading = (
           <>
@@ -751,7 +622,7 @@ export const B2BLanding: React.FC = () => {
                 {heading}
                 <div className="mt-8">{cta}</div>
                 {f.layout === 'wide' && screenshot && <div className="mt-14">{screenshot}</div>}
-                {f.steps && (
+                {f.steps.length > 0 && (
                   <ol className="mx-auto mt-8 grid max-w-5xl grid-cols-1 gap-2.5 text-left sm:mt-14 md:grid-cols-3 md:gap-6">
                     {f.steps.map((s, n) => (
                       // Mobile : numéro à gauche du texte, carte compacte ; desktop : carte détaillée
@@ -777,14 +648,14 @@ export const B2BLanding: React.FC = () => {
       <section className="py-12 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="text-center">
-            <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-gray-500 sm:text-xs">Comment ça marche</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-gray-500 sm:text-xs">{t.how.eyebrow}</p>
             <h2 className="mt-2 text-xl font-light tracking-tight sm:mt-3 sm:text-4xl">
-              Trois étapes, <span className="font-semibold">zéro friction</span>
+              {t.how.titleBefore}<span className="font-semibold">{t.how.titleBold}</span>
             </h2>
           </div>
           {/* Mobile : numéro à gauche du texte ; desktop : trois colonnes centrées */}
           <ol className="mt-6 grid grid-cols-1 gap-4 sm:mt-12 md:grid-cols-3 md:gap-8 md:text-center">
-            {STEPS.map((s, i) => (
+            {t.how.steps.map((s, i) => (
               <li key={s.title} className="flex items-start gap-3 md:block">
                 <span className="w-8 flex-shrink-0 text-2xl font-extralight leading-none text-gray-300 md:w-auto md:text-4xl">
                   0{i + 1}
@@ -804,9 +675,9 @@ export const B2BLanding: React.FC = () => {
       <section className="bg-neutral-50 py-12 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="text-center">
-            <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-gray-500 sm:text-xs">Avantages membres</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-gray-500 sm:text-xs">{t.perks.eyebrow}</p>
             <h2 className="mt-2 text-xl font-light tracking-tight sm:mt-3 sm:text-4xl">
-              Plus vous achetez, <span className="font-semibold">plus vous économisez</span>
+              {t.perks.titleBefore}<span className="font-semibold">{t.perks.titleBold}</span>
             </h2>
           </div>
           {/* Mobile : deux petites cartes côte à côte ; desktop : cartes détaillées */}
@@ -816,18 +687,18 @@ export const B2BLanding: React.FC = () => {
                 <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-black text-white sm:h-12 sm:w-12 sm:rounded-2xl">
                   <Wallet className="h-3.5 w-3.5 sm:h-6 sm:w-6" />
                 </div>
-                <h3 className="text-xs font-semibold leading-tight tracking-tight sm:mt-6 sm:text-xl">Portefeuille rechargeable</h3>
+                <h3 className="text-xs font-semibold leading-tight tracking-tight sm:mt-6 sm:text-xl">{t.perks.walletTitle}</h3>
               </div>
               <p className="mt-2 hidden text-sm leading-relaxed text-gray-600 sm:block">
-                Rechargez votre solde par carte ou par virement et payez vos commandes, enchères et livraisons en un clic.
+                {t.perks.walletText}
               </p>
               <div className="mt-2.5 rounded-xl bg-neutral-50 p-2.5 text-center sm:mt-6 sm:flex sm:items-end sm:gap-3 sm:rounded-2xl sm:p-5 sm:text-left">
-                <span className="block text-xl font-semibold tracking-tight sm:inline sm:text-4xl">+5 €</span>
+                <span className="block text-xl font-semibold tracking-tight sm:inline sm:text-4xl">{t.perks.walletBonus}</span>
                 <span className="block text-[10px] leading-tight text-gray-600 sm:inline sm:pb-1 sm:text-sm">
-                  offerts tous les 100 € rechargés par virement
+                  {t.perks.walletBonusText}
                 </span>
               </div>
-              <p className="mt-3 hidden text-xs text-gray-500 sm:block">Ex. : virement de 300 € = 315 € crédités sur votre solde.</p>
+              <p className="mt-3 hidden text-xs text-gray-500 sm:block">{t.perks.walletExample}</p>
             </div>
 
             <div className="rounded-2xl border border-gray-200 bg-white p-3 shadow-sm sm:rounded-3xl sm:p-8">
@@ -835,25 +706,22 @@ export const B2BLanding: React.FC = () => {
                 <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-black text-white sm:h-12 sm:w-12 sm:rounded-2xl">
                   <Percent className="h-3.5 w-3.5 sm:h-6 sm:w-6" />
                 </div>
-                <h3 className="text-xs font-semibold leading-tight tracking-tight sm:mt-6 sm:text-xl">Remises de volume</h3>
+                <h3 className="text-xs font-semibold leading-tight tracking-tight sm:mt-6 sm:text-xl">{t.perks.volumeTitle}</h3>
               </div>
               <p className="mt-2 hidden text-sm leading-relaxed text-gray-600 sm:block">
-                Appliquées automatiquement sur votre commande, selon le nombre d'articles.
+                {t.perks.volumeText}
               </p>
               <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:mt-6 sm:gap-3">
-                {[
-                  { count: '5 art.', countLong: '5 articles', off: '-5 %' },
-                  { count: '10 art.', countLong: '10 articles', off: '-10 %' },
-                ].map((t) => (
-                  <div key={t.count} className="rounded-xl bg-neutral-50 p-2 text-center sm:rounded-2xl sm:p-5">
-                    <p className="text-base font-semibold tracking-tight sm:text-4xl">{t.off}</p>
+                {t.perks.tiers.map((tier) => (
+                  <div key={tier.count} className="rounded-xl bg-neutral-50 p-2 text-center sm:rounded-2xl sm:p-5">
+                    <p className="text-base font-semibold tracking-tight sm:text-4xl">{tier.off}</p>
                     <p className="text-[10px] text-gray-600 sm:mt-1 sm:text-sm">
-                      dès <span className="sm:hidden">{t.count}</span><span className="hidden sm:inline">{t.countLong}</span>
+                      {t.perks.from}<span className="sm:hidden">{tier.count}</span><span className="hidden sm:inline">{tier.countLong}</span>
                     </p>
                   </div>
                 ))}
               </div>
-              <p className="mt-3 hidden text-xs text-gray-500 sm:block">Cumulables avec le bonus virement.</p>
+              <p className="mt-3 hidden text-xs text-gray-500 sm:block">{t.perks.cumul}</p>
             </div>
           </div>
         </div>
@@ -865,17 +733,17 @@ export const B2BLanding: React.FC = () => {
         <div className="absolute inset-0 bg-black/65" />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-6">
           <div className="text-center">
-            <p className="text-xs font-medium uppercase tracking-[0.25em] text-white/60">Adhésion</p>
+            <p className="text-xs font-medium uppercase tracking-[0.25em] text-white/60">{t.pricing.eyebrow}</p>
             <h2 className="mt-3 text-2xl font-light tracking-tight text-white sm:text-4xl">
-              Le <span className="font-semibold">Club B2B</span> OZË Paris
+              {t.pricing.titleBefore}<span className="font-semibold">{t.pricing.titleBold}</span>{t.pricing.titleAfter}
             </h2>
           </div>
           <p className="mx-auto mt-4 max-w-xl text-center text-sm text-white/70 sm:text-base">
-            Trois formules selon votre activité : drops, accès complet, ou accompagnement dédié pour les boutiques.
+            {t.pricing.text}
           </p>
-          {countdown && <PriceIncreaseNotice countdown={countdown} />}
+          {countdown && <PriceIncreaseNotice countdown={countdown} t={t} plans={plans} />}
           <div className="mx-auto mt-10 grid max-w-6xl grid-cols-1 items-stretch gap-5 sm:mt-16 sm:gap-6 lg:grid-cols-3 lg:items-center">
-            {PLANS.map((p) => <PlanCard key={p.id} plan={p} showNextPrice={beforePriceIncrease} />)}
+            {plans.map((p) => <PlanCard key={p.id} plan={p} showNextPrice={beforePriceIncrease} t={t} lang={lang} />)}
           </div>
         </div>
       </section>
@@ -884,13 +752,13 @@ export const B2BLanding: React.FC = () => {
       <section id="faq" className="scroll-mt-20 py-12 sm:py-24">
         <div className="mx-auto max-w-3xl px-4 sm:px-6">
           <div className="text-center">
-            <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-gray-500 sm:text-xs">Questions fréquentes</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.25em] text-gray-500 sm:text-xs">{t.faq.eyebrow}</p>
             <h2 className="mt-2 text-xl font-light tracking-tight sm:mt-3 sm:text-4xl">
-              Achetez <span className="font-semibold">en confiance</span>
+              {t.faq.titleBefore}<span className="font-semibold">{t.faq.titleBold}</span>
             </h2>
           </div>
           <div className="mt-6 border-t border-gray-200 sm:mt-10">
-            {FAQ.map((f) => <FaqItem key={f.q} q={f.q} short={f.short} a={f.a} />)}
+            {t.faq.items.map((f) => <FaqItem key={f.q} q={f.q} short={f.short} a={f.a} />)}
           </div>
         </div>
       </section>
@@ -902,16 +770,16 @@ export const B2BLanding: React.FC = () => {
           <div className="flex flex-col items-center gap-4 border-b border-white/10 py-8 text-center md:flex-row md:justify-between md:text-left">
             <div>
               <h2 className="text-lg font-light tracking-tight sm:text-2xl">
-                Prêt à rejoindre le <span className="font-semibold">Club B2B</span> ?
+                {t.footer.titleBefore}<span className="font-semibold">{t.footer.titleBold}</span>{t.footer.titleAfter}
               </h2>
-              <p className="mt-1 text-xs text-white/60 sm:text-sm">Sans engagement, accès ouvert dès le paiement.</p>
+              <p className="mt-1 text-xs text-white/60 sm:text-sm">{t.footer.sub}</p>
             </div>
             <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:gap-3">
               <button
                 onClick={() => scrollTo('tarifs')}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-black transition-colors hover:bg-gray-100 sm:px-6 sm:py-3 sm:text-sm"
               >
-                Voir les offres <ArrowRight className="h-4 w-4" />
+                {t.footer.offers} <ArrowRight className="h-4 w-4" />
               </button>
               <a
                 href={AGENT_URL}
@@ -919,7 +787,7 @@ export const B2BLanding: React.FC = () => {
                 rel={WHATSAPP_NUMBER ? 'noopener noreferrer' : undefined}
                 className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1EBE5A] sm:px-6 sm:py-3 sm:text-sm"
               >
-                <WhatsAppIcon className="h-4 w-4" /> Parler à un agent
+                <WhatsAppIcon className="h-4 w-4" /> {t.footer.agent}
               </a>
             </div>
           </div>
@@ -950,14 +818,14 @@ export const B2BLanding: React.FC = () => {
               </div>
             </div>
             <nav className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/60 sm:text-sm">
-              {[...NAV.filter((n) => n.id !== 'faq'), { id: 'tarifs', label: 'Tarifs' }, { id: 'faq', label: 'FAQ' }].map((n) => (
+              {[...NAV.filter((n) => n.id !== 'faq'), { id: 'tarifs', label: t.footer.pricing }, { id: 'faq', label: 'FAQ' }].map((n) => (
                 <button key={n.id} onClick={() => scrollTo(n.id)} className="transition-colors hover:text-white">
                   {n.label}
                 </button>
               ))}
-              <a href="/cgv" className="transition-colors hover:text-white">CGV</a>
-              <a href="/confidentialite" className="transition-colors hover:text-white">Politique de confidentialité</a>
-              <button onClick={goToLogin} className="transition-colors hover:text-white">Espace revendeur</button>
+              <a href="/cgv" className="transition-colors hover:text-white">{t.footer.terms}</a>
+              <a href="/confidentialite" className="transition-colors hover:text-white">{t.footer.privacy}</a>
+              <button onClick={goToLogin} className="transition-colors hover:text-white">{t.footer.resellerArea}</button>
             </nav>
           </div>
 
@@ -965,7 +833,7 @@ export const B2BLanding: React.FC = () => {
           <div className="flex flex-col gap-1 border-t border-white/10 py-4 text-[11px] text-white/40 md:flex-row md:justify-between">
             <p>© {new Date().getFullYear()} OZË Paris · {SUPPORT_EMAIL}</p>
             <p>
-              {COMPANY_LEGAL_NAME} · SIRET {COMPANY_SIRET} · {COMPANY_RCS} · TVA {COMPANY_VAT_NUMBER} · {COMPANY_ADDRESS}
+              {COMPANY_LEGAL_NAME} · SIRET {COMPANY_SIRET} · {COMPANY_RCS} · {t.footer.vat} {COMPANY_VAT_NUMBER} · {COMPANY_ADDRESS}
             </p>
           </div>
         </div>

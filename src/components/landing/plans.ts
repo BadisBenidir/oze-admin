@@ -135,3 +135,71 @@ export const isLandingHost = () => window.location.hostname.startsWith('b2b.');
 /** Connexion à l'espace pro : toujours sur pro.ozeparis.com depuis le domaine
  * de la landing (même espace pour les abonnés que pour tous les revendeurs). */
 export const LOGIN_URL = isLandingHost() ? 'https://pro.ozeparis.com/connexion' : '/connexion';
+
+/* ---------- Pages publiques en anglais (landing, inscription) ---------- */
+// Les pass, prix et offres sont identiques : seuls les textes changent.
+// Le reste de l'app (espace pro, portail abonné) utilise PLANS / PERIOD (FR).
+
+export type PublicLang = 'fr' | 'en';
+
+export const periodFor = (lang: PublicLang) => (lang === 'en' ? '/ month' : PERIOD);
+
+export const formatPassPriceFor = (n: number, lang: PublicLang) =>
+  lang === 'en'
+    ? `€${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : formatPassPrice(n);
+
+export const agentUrlFor = (lang: PublicLang) =>
+  lang === 'en' && WHATSAPP_NUMBER
+    ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hello, I'd like to know more about one of your OZË PARIS solutions.")}`
+    : AGENT_URL;
+
+const PLANS_EN: Plan[] = [
+  {
+    id: 'drops',
+    name: 'Drops Pass',
+    pitch: 'To buy from the catalogue and drops, piece by piece.',
+    price: formatPassPriceFor(PASS_PRICE_VALUES.drops, 'en'),
+    nextPrice: formatPassPriceFor(NEXT_PASS_PRICE_VALUES.drops, 'en'),
+    features: [
+      { label: 'B2B drops & catalogue, buy by the piece', included: true },
+      { label: 'Entrupy certificates available', included: true },
+      { label: 'Combined shipping whenever you want', included: true },
+      { label: 'Private auction sessions', included: false },
+      { label: 'Bespoke sourcing', included: false },
+    ],
+  },
+  {
+    id: 'revendeur',
+    name: 'Reseller Pass',
+    pitch: 'Full access to the platform for resellers.',
+    price: formatPassPriceFor(PASS_PRICE_VALUES.revendeur, 'en'),
+    nextPrice: formatPassPriceFor(NEXT_PASS_PRICE_VALUES.revendeur, 'en'),
+    featured: true,
+    badge: 'Full access',
+    features: [
+      { label: 'B2B drops & catalogue, buy by the piece', included: true },
+      { label: 'Private auction sessions, lots from €0', included: true },
+      { label: 'Bespoke sourcing', included: true },
+      { label: 'Entrupy certificates available', included: true },
+      { label: 'Combined shipping whenever you want', included: true },
+    ],
+  },
+  {
+    id: 'boutiques',
+    name: 'Boutiques Pass',
+    pitch: 'For boutiques and high volumes, with a team by your side.',
+    price: '',
+    agent: true,
+    intro: 'Everything in the Reseller Pass, plus:',
+    features: [
+      { label: 'A team dedicated to your boutique', included: true },
+      { label: 'An agent you can reach directly on WhatsApp', included: true },
+      { label: 'Volume sourcing for your restocks', included: true },
+      { label: 'Tailored pricing terms', included: true },
+      { label: 'Multiple accounts for your team', included: true },
+    ],
+  },
+];
+
+export const plansFor = (lang: PublicLang): Plan[] => (lang === 'en' ? PLANS_EN : PLANS);

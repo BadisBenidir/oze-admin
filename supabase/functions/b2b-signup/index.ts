@@ -44,15 +44,19 @@ const escapeLike = (email: string) => email.replace(/[\\%_]/g, '\\$&');
 
 /** Retour de paiement toujours sur pro.ozeparis.com (hors dev local) : la session de
  * connexion doit s'ouvrir sur le domaine de l'espace pro. */
-const checkoutUrls = (req: Request, email: string, plan: SubscriptionPlan) => {
+const checkoutUrls = (req: Request, email: string, plan: SubscriptionPlan, lang: 'fr' | 'en' = 'fr') => {
   const origin = siteOrigin(req);
   const proOrigin = origin.startsWith('http://localhost') ? origin : PRO_SITE;
+  // Page publique en anglais : Stripe en anglais, et la langue suit sur pro.* (?lang=en).
+  const langParam = lang === 'en' ? '&lang=en' : '';
   return {
-    successUrl: `${proOrigin}/inscription/merci?email=${encodeURIComponent(email)}&session_id={CHECKOUT_SESSION_ID}`,
+    successUrl: `${proOrigin}/inscription/merci?email=${encodeURIComponent(email)}&session_id={CHECKOUT_SESSION_ID}${langParam}`,
     // Paiement abandonné : retour au formulaire (brouillon conservé), aucun compte créé.
-    cancelUrl: `${origin}/inscription?pass=${plan}&paiement=annule`,
+    cancelUrl: `${origin}/inscription?pass=${plan}&paiement=annule${langParam}`,
+    locale: lang,
   };
 };
+const langOf = (value: unknown): 'fr' | 'en' => (value === 'en' ? 'en' : 'fr');
 
 /** Email déjà rattaché à un compte ? Réponse adaptée (abonné résilié → connexion). */
 async function emailTaken(admin: SupabaseClient, email: string): Promise<Response | null> {
@@ -177,7 +181,7 @@ Deno.serve(async (req: Request) => {
       signupId: signup.id,
       email: signup.email,
       customerId: signup.stripe_customer_id,
-      ...checkoutUrls(req, signup.email, plan),
+      ...checkoutUrls(req, signup.email, plan, langOf(body.lang)),
     });
     await admin.from('b2b_pending_signups').update({ stripe_session_id: sessionId }).eq('id', signup.id);
     return reply({ url });
@@ -263,7 +267,7 @@ Deno.serve(async (req: Request) => {
         city: input.billing_city,
         country: countryCode(input.billing_country),
       },
-      preferred_locales: ['fr'],
+      preferred_locales: [langOf(body.lang)],
       metadata: { signup_id: signup.id, cgv_version: cgvVersion, cgv_accepted_at: new Date().toISOString() },
     };
     const customer = previous?.stripe_customer_id
@@ -277,7 +281,7 @@ Deno.serve(async (req: Request) => {
       customerId: customer.id,
       couponId,
       nextCouponId,
-      ...checkoutUrls(req, input.email, plan),
+      ...checkoutUrls(req, input.email, plan, langOf(body.lang)),
     });
     await admin
       .from('b2b_pending_signups')

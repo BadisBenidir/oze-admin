@@ -8,7 +8,9 @@ import { supabase } from '../../lib/supabase';
 import { CGV_VERSION } from '../../config/legal';
 import { useGooglePlacesAutocomplete } from '../../hooks/useGooglePlacesAutocomplete';
 import logo from './assets/logo_oze_paris_b2b.png';
-import { LOGIN_URL, PERIOD, PLANS, SUPPORT_EMAIL, type Plan, type SignupPlanId } from './plans';
+import { LOGIN_URL, SUPPORT_EMAIL, plansFor, periodFor, type Plan, type SignupPlanId } from './plans';
+import { useLang, LangSwitch, type Lang } from './i18n';
+import { SIGNUP_TEXT as TEXT, COUNTRY_EN, COUNTRY_FROM_EN, type SignupText } from './signupContent';
 
 /**
  * Page d'inscription au Club B2B (/inscription?pass=drops|revendeur), entre la
@@ -49,6 +51,7 @@ const EMPTY: FormData = {
   password: '', password_confirm: '',
 };
 
+// Valeurs envoyées au serveur (b2b-signup, countryCode) : toujours en français (libellés EN : signupContent.ts).
 const COUNTRIES = ['France', 'Belgique', 'Suisse', 'Luxembourg', 'Monaco', 'Allemagne', 'Italie', 'Espagne', 'Royaume-Uni', 'Autre'];
 
 // Brouillon conservé dans l'onglet : si le visiteur revient de Stripe sans
@@ -62,27 +65,28 @@ interface PromoPreview {
   regularAmount: number;
 }
 
-const SIGNUP_PLANS = PLANS.filter((p): p is Plan & { id: SignupPlanId } => p.id === 'drops' || p.id === 'revendeur');
+const signupPlans = (lang: Lang) => plansFor(lang).filter((p): p is Plan & { id: SignupPlanId } => p.id === 'drops' || p.id === 'revendeur');
+const useText = (): SignupText => TEXT[useLang()];
 
 const readPlanFromUrl = (): SignupPlanId => {
   const pass = new URLSearchParams(window.location.search).get('pass');
   return pass === 'drops' ? 'drops' : 'revendeur';
 };
 
-const validate = (f: FormData, termsAccepted: boolean) => {
+const validate = (f: FormData, termsAccepted: boolean, m: SignupText['err']) => {
   const e: Partial<Record<keyof FormData | 'terms', string>> = {};
-  if (!f.first_name.trim()) e.first_name = 'Prénom requis';
-  if (!f.last_name.trim()) e.last_name = 'Nom requis';
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = 'Email invalide';
+  if (!f.first_name.trim()) e.first_name = m.first_name;
+  if (!f.last_name.trim()) e.last_name = m.last_name;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim())) e.email = m.email;
   // Double saisie : une faute de frappe ferait perdre l'accès au compte, l'email de bienvenue et les factures.
-  else if (f.email_confirm.trim().toLowerCase() !== f.email.trim().toLowerCase()) e.email_confirm = 'Les deux emails ne correspondent pas';
-  if (f.phone.replace(/\D/g, '').length < 6) e.phone = 'Téléphone invalide';
-  if (!f.billing_address.trim()) e.billing_address = 'Adresse requise';
-  if (!f.billing_postal_code.trim()) e.billing_postal_code = 'Code postal requis';
-  if (!f.billing_city.trim()) e.billing_city = 'Ville requise';
-  if (f.password.length < 8) e.password = '8 caractères minimum';
-  if (f.password_confirm !== f.password) e.password_confirm = 'Les mots de passe ne correspondent pas';
-  if (!termsAccepted) e.terms = 'Veuillez accepter les conditions générales de vente';
+  else if (f.email_confirm.trim().toLowerCase() !== f.email.trim().toLowerCase()) e.email_confirm = m.email_confirm;
+  if (f.phone.replace(/\D/g, '').length < 6) e.phone = m.phone;
+  if (!f.billing_address.trim()) e.billing_address = m.billing_address;
+  if (!f.billing_postal_code.trim()) e.billing_postal_code = m.billing_postal_code;
+  if (!f.billing_city.trim()) e.billing_city = m.billing_city;
+  if (f.password.length < 8) e.password = m.password;
+  if (f.password_confirm !== f.password) e.password_confirm = m.password_confirm;
+  if (!termsAccepted) e.terms = m.terms;
   return e;
 };
 
@@ -118,34 +122,41 @@ const SectionHeader: React.FC<{ n: number; title: string; subtitle: string }> = 
   </div>
 );
 
-const Header: React.FC<{ current: string }> = ({ current }) => (
+const Header: React.FC<{ current: string }> = ({ current }) => {
+  const t = useText();
+  return (
   <div className="sticky top-0 z-40 border-b border-gray-200 bg-white shadow-sm">
     <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
       <div className="relative flex h-14 items-center justify-between">
         <a href="/#tarifs" className="group flex items-center text-sm text-gray-600 transition-colors hover:text-gray-900">
           <ArrowLeft className="mr-2 h-4 w-4 transition-transform group-hover:-translate-x-1" />
-          <span className="hidden font-medium sm:inline">Retour aux offres</span>
+          <span className="hidden font-medium sm:inline">{t.back}</span>
         </a>
-        <a href="/" className="absolute left-1/2 -translate-x-1/2" aria-label="Accueil">
+        <a href="/" className="absolute left-1/2 -translate-x-1/2" aria-label={t.home}>
           <img src={logo} alt="OZË Paris — B2B Solutions" className="h-9 w-auto" />
         </a>
+        <div className="flex items-center gap-3">
         <div className="hidden items-center space-x-3 text-xs text-gray-500 sm:flex">
-          <span>Offres</span>
+          <span>{t.offers}</span>
           <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
             <path fillRule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clipRule="evenodd" />
           </svg>
           <span className="font-medium text-gray-900">{current}</span>
         </div>
+        <LangSwitch />
+        </div>
       </div>
     </div>
   </div>
-);
+  );
+};
 
 const Steps: React.FC<{ current: number }> = ({ current }) => {
+  const t = useText();
   const steps = [
-    { id: 1, title: 'Informations', icon: UserPlus },
-    { id: 2, title: 'Paiement', icon: CreditCard },
-    { id: 3, title: 'Accès', icon: KeyRound },
+    { id: 1, title: t.steps[0], icon: UserPlus },
+    { id: 2, title: t.steps[1], icon: CreditCard },
+    { id: 3, title: t.steps[2], icon: KeyRound },
   ];
   return (
     <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
@@ -200,6 +211,8 @@ const PAGE_BG = { background: 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)
  * pro. /catalogue?abonnement=ok attend l'activation par le webhook (voir
  * SubscriptionGate) avant d'afficher le catalogue. */
 const SignupThanks: React.FC = () => {
+  const T = useText();
+  const t = T.thanks;
   const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get('email') || '');
   const [password, setPassword] = useState('');
   const [signingIn, setSigningIn] = useState(false);
@@ -212,13 +225,13 @@ const SignupThanks: React.FC = () => {
   const [account, setAccount] = useState<'checking' | 'ready' | 'slow'>(sessionId ? 'checking' : 'ready');
 
   useEffect(() => {
-    document.title = 'Bienvenue au Club B2B | OZË Paris';
+    document.title = t.title;
     try {
       sessionStorage.removeItem(DRAFT_KEY);
     } catch {
       // stockage indisponible : rien à nettoyer
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -251,7 +264,7 @@ const SignupThanks: React.FC = () => {
     setLoginError(null);
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) {
-      setLoginError('Email ou mot de passe incorrect.');
+      setLoginError(t.wrong);
       setSigningIn(false);
       return;
     }
@@ -260,25 +273,25 @@ const SignupThanks: React.FC = () => {
 
   return (
     <div className="min-h-screen" style={PAGE_BG}>
-      <Header current="Confirmation" />
+      <Header current={T.crumbs.confirm} />
       <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
         <Steps current={3} />
         <div className="rounded-xl border border-gray-200 bg-white p-6 text-center shadow-sm sm:p-8">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-500 text-white">
             <Check className="h-6 w-6" />
           </div>
-          <h1 className="mt-4 text-xl font-bold text-gray-900">Paiement confirmé, bienvenue !</h1>
+          <h1 className="mt-4 text-xl font-bold text-gray-900">{t.heading}</h1>
           {account === 'checking' ? (
             <div className="mx-auto mt-6 max-w-sm">
               <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-gray-900 border-t-transparent" />
-              <p className="mt-3 text-sm text-gray-600">Création de votre espace… cela prend quelques secondes.</p>
+              <p className="mt-3 text-sm text-gray-600">{t.creating}</p>
             </div>
           ) : (
             <p className="mx-auto mt-2 max-w-md text-sm text-gray-600">
               {account === 'slow'
-                ? 'Votre espace est en cours de création : si la connexion échoue, réessayez dans une minute.'
-                : 'Un email de bienvenue avec votre facture vient de vous être envoyé.'}
-              {onProDomain ? ' Entrez votre mot de passe pour accéder à votre espace.' : ' Connectez-vous pour accéder à votre espace.'}
+                ? t.slow
+                : t.emailSent}
+              {onProDomain ? t.enterPassword : t.loginToAccess}
             </p>
           )}
 
@@ -296,7 +309,7 @@ const SignupThanks: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-gray-600">Mot de passe choisi à l'inscription</label>
+                <label className="mb-1 block text-xs font-medium text-gray-600">{t.password}</label>
                 <input
                   type="password"
                   required
@@ -317,13 +330,13 @@ const SignupThanks: React.FC = () => {
                 disabled={signingIn}
                 className="w-full bg-black px-6 py-2.5 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
               >
-                {signingIn ? 'Connexion…' : 'Accéder à mon espace'}
+                {signingIn ? t.signingIn : t.access}
               </button>
             </form>
           ) : (
             <div className="mt-6 flex justify-center">
               <a href={LOGIN_URL} className="inline-flex items-center justify-center bg-black px-6 py-2.5 text-sm font-medium text-white hover:bg-gray-800">
-                Se connecter
+                {t.login}
               </a>
             </div>
           )}
@@ -331,12 +344,12 @@ const SignupThanks: React.FC = () => {
           <div className="mx-auto mt-6 max-w-md space-y-3 text-left text-sm text-gray-700">
             <p className="flex items-start gap-3">
               <User className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-900" />
-              Une fois connecté, complétez votre statut juridique dans « Mon profil » : il est requis pour acheter.
+              {t.legal}
             </p>
           </div>
           <div className="mt-6 flex justify-center">
             <a href={`mailto:${SUPPORT_EMAIL}`} className="text-sm text-gray-500 underline-offset-2 hover:text-gray-900 hover:underline">
-              Une question ? {SUPPORT_EMAIL}
+              {t.question}{SUPPORT_EMAIL}
             </a>
           </div>
         </div>
@@ -348,38 +361,40 @@ const SignupThanks: React.FC = () => {
 /** Lien de l'email de relance (/inscription/reprendre?id=…) : rouvre le
  * paiement d'une inscription jamais payée, sans ressaisir le formulaire. */
 const SignupResume: React.FC = () => {
+  const lang = useLang();
+  const t = TEXT[lang].resume;
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState<string | undefined>();
 
   useEffect(() => {
-    document.title = 'Finaliser mon inscription | OZË Paris';
+    document.title = t.title;
     const id = new URLSearchParams(window.location.search).get('id');
     if (!id) {
-      setError('Lien incomplet. Recommencez votre inscription.');
+      setError(t.incomplete);
       return;
     }
-    invokeEdgeFunction<{ url: string }>('b2b-signup', { action: 'resume', signup_id: id }).then(({ data, error: err, code: errCode }) => {
+    invokeEdgeFunction<{ url: string }>('b2b-signup', { action: 'resume', signup_id: id, lang }).then(({ data, error: err, code: errCode }) => {
       if (data?.url) {
         window.location.href = data.url;
         return;
       }
       setCode(errCode);
-      setError(err || 'Impossible de reprendre le paiement, réessayez.');
+      setError(err || t.failed);
     });
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const alreadyAccount = code === 'already_paid' || code === 'existing_subscriber' || code === 'email_taken';
 
   return (
     <div className="min-h-screen" style={PAGE_BG}>
-      <Header current="Paiement" />
+      <Header current={TEXT[lang].crumbs.payment} />
       <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
         <Steps current={2} />
         <div className="rounded-xl border border-gray-200 bg-white p-6 text-center shadow-sm sm:p-8">
           {!error ? (
             <>
               <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-gray-900 border-t-transparent" />
-              <p className="mt-3 text-sm text-gray-600">Ouverture du paiement sécurisé…</p>
+              <p className="mt-3 text-sm text-gray-600">{t.opening}</p>
             </>
           ) : (
             <>
@@ -390,7 +405,7 @@ const SignupResume: React.FC = () => {
                   href={alreadyAccount ? LOGIN_URL : '/inscription'}
                   className="inline-flex items-center justify-center bg-black px-6 py-2.5 text-sm font-medium text-white hover:bg-gray-800"
                 >
-                  {alreadyAccount ? 'Se connecter' : 'Recommencer mon inscription'}
+                  {alreadyAccount ? t.login : t.restart}
                 </a>
               </div>
             </>
@@ -412,6 +427,11 @@ export const B2BSignup: React.FC = () => (
 );
 
 const SignupForm: React.FC = () => {
+  const lang = useLang();
+  const T = TEXT[lang];
+  const t = T.form;
+  const PERIOD = periodFor(lang);
+  const SIGNUP_PLANS = signupPlans(lang);
   const [planId, setPlanId] = useState<SignupPlanId>(readPlanFromUrl);
   const [form, setForm] = useState<FormData>(() => {
     try {
@@ -447,7 +467,7 @@ const SignupForm: React.FC = () => {
       setPromo(data);
     } else {
       setPromo(null);
-      setPromoError(error || "Ce code promo n'est pas valable");
+      setPromoError(error || t.invalidPromo);
     }
   };
 
@@ -465,13 +485,13 @@ const SignupForm: React.FC = () => {
     setPromoError(null);
   };
 
-  const formatEuros = (n: number) => n.toFixed(2).replace('.', ',') + ' €';
+  const formatEuros = (n: number) => (lang === 'en' ? `€${n.toFixed(2)}` : n.toFixed(2).replace('.', ',') + ' €');
   const dueToday = promo ? formatEuros(promo.firstAmount) : plan.price;
 
   useEffect(() => {
-    document.title = `Inscription — ${plan.name} | OZË Paris B2B`;
+    document.title = t.pageTitle(plan.name);
     window.history.replaceState({}, '', `/inscription?pass=${planId}${paymentCancelled ? '&paiement=annule' : ''}`);
-  }, [planId, plan.name, paymentCancelled]);
+  }, [planId, plan.name, paymentCancelled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     try {
@@ -489,7 +509,9 @@ const SignupForm: React.FC = () => {
       billing_address: place.address || prev.billing_address,
       billing_city: place.city || prev.billing_city,
       billing_postal_code: place.postal_code || prev.billing_postal_code,
-      billing_country: COUNTRIES.includes(place.country) ? place.country : prev.billing_country,
+      billing_country: COUNTRIES.includes(place.country)
+        ? place.country
+        : COUNTRY_FROM_EN[place.country] || prev.billing_country,
     }));
   });
 
@@ -501,7 +523,7 @@ const SignupForm: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-    const found = validate(form, termsAccepted);
+    const found = validate(form, termsAccepted, T.err);
     setErrors(found);
     if (Object.values(found).some(Boolean)) {
       document.querySelector('[data-signup-form]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -526,6 +548,7 @@ const SignupForm: React.FC = () => {
       password: trimmed.password,
       terms_accepted: true,
       cgv_version: CGV_VERSION,
+      lang,
       ...(promo ? { promo_code: promo.code } : {}),
     });
 
@@ -539,28 +562,26 @@ const SignupForm: React.FC = () => {
       setExistingAccount(true);
     } else if (code === 'invalid_promo') {
       setPromo(null);
-      setPromoError(error || "Ce code promo n'est plus valable");
+      setPromoError(error || t.expiredPromo);
     } else if (code === 'email_taken') {
-      setErrors((prev) => ({ ...prev, email: error || 'Cet email est déjà utilisé' }));
+      setErrors((prev) => ({ ...prev, email: error || t.emailTaken }));
       document.querySelector('[data-signup-form]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else {
-      setSubmitError(error || `L'inscription a échoué. Réessayez ou écrivez-nous à ${SUPPORT_EMAIL}.`);
+      setSubmitError(error || t.failed);
     }
   };
 
   return (
     <div className="min-h-screen text-sm" style={PAGE_BG}>
-      <Header current="Inscription" />
+      <Header current={T.crumbs.signup} />
 
       {/* Titre */}
       <div className="border-b border-gray-200 bg-white">
         <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">Créer votre compte</h1>
-              <p className="mt-1 text-xs text-gray-600 sm:text-sm">
-                Vos coordonnées, puis le paiement sécurisé de votre pass. Votre accès est ouvert dès le paiement.
-              </p>
+              <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">{t.heading}</h1>
+              <p className="mt-1 text-xs text-gray-600 sm:text-sm">{t.sub}</p>
             </div>
             <div className="hidden text-right sm:block">
               <div className="text-xs text-gray-500">{plan.name}</div>
@@ -579,11 +600,8 @@ const SignupForm: React.FC = () => {
           <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
             <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0" />
             <div>
-              <p className="font-semibold">Paiement non finalisé</p>
-              <p className="mt-0.5 text-xs sm:text-sm">
-                Aucun paiement n'a été effectué et aucun compte n'a été créé. Vos informations sont conservées ci-dessous :
-                ressaisissez votre mot de passe et relancez le paiement quand vous le souhaitez.
-              </p>
+              <p className="font-semibold">{t.cancelledTitle}</p>
+              <p className="mt-0.5 text-xs sm:text-sm">{t.cancelledText}</p>
             </div>
           </div>
         )}
@@ -594,18 +612,18 @@ const SignupForm: React.FC = () => {
               <form id="signup-form" onSubmit={handleSubmit} noValidate className="space-y-5">
                 {/* 1. Vous */}
                 <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                  <SectionHeader n={1} title="Vos coordonnées" subtitle="Votre email sera votre identifiant de connexion." />
+                  <SectionHeader n={1} title={t.s1} subtitle={t.s1sub} />
                   <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
-                    <Field label="Prénom" icon={User} error={errors.first_name}>
-                      {(cls) => <input className={cls} value={form.first_name} onChange={set('first_name')} placeholder="Prénom" autoComplete="given-name" />}
+                    <Field label={t.firstName} icon={User} error={errors.first_name}>
+                      {(cls) => <input className={cls} value={form.first_name} onChange={set('first_name')} placeholder={t.firstName} autoComplete="given-name" />}
                     </Field>
-                    <Field label="Nom" icon={User} error={errors.last_name}>
-                      {(cls) => <input className={cls} value={form.last_name} onChange={set('last_name')} placeholder="Nom" autoComplete="family-name" />}
+                    <Field label={t.lastName} icon={User} error={errors.last_name}>
+                      {(cls) => <input className={cls} value={form.last_name} onChange={set('last_name')} placeholder={t.lastName} autoComplete="family-name" />}
                     </Field>
-                    <Field label="Email" icon={Mail} error={errors.email}>
-                      {(cls) => <input type="email" className={cls} value={form.email} onChange={set('email')} placeholder="vous@exemple.com" autoComplete="email" />}
+                    <Field label={t.email} icon={Mail} error={errors.email}>
+                      {(cls) => <input type="email" className={cls} value={form.email} onChange={set('email')} placeholder={t.emailPh} autoComplete="email" />}
                     </Field>
-                    <Field label="Confirmez votre email" icon={Mail} error={errors.email_confirm}>
+                    <Field label={t.emailConfirm} icon={Mail} error={errors.email_confirm}>
                       {(cls) => (
                         <input
                           type="email"
@@ -613,22 +631,21 @@ const SignupForm: React.FC = () => {
                           value={form.email_confirm}
                           onChange={set('email_confirm')}
                           onPaste={(e) => e.preventDefault()}
-                          placeholder="Saisissez-le à nouveau"
+                          placeholder={t.emailConfirmPh}
                           autoComplete="off"
                         />
                       )}
                     </Field>
-                    <Field label="Téléphone" icon={Phone} error={errors.phone}>
-                      {(cls) => <input type="tel" className={cls} value={form.phone} onChange={set('phone')} placeholder="06 12 34 56 78" autoComplete="tel" />}
+                    <Field label={t.phone} icon={Phone} error={errors.phone}>
+                      {(cls) => <input type="tel" className={cls} value={form.phone} onChange={set('phone')} placeholder={t.phonePh} autoComplete="tel" />}
                     </Field>
                   </div>
                   {existingAccount && (
                     <div className="mx-4 mb-4 flex items-start gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900 sm:mx-5 sm:mb-5">
                       <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
                       <p className="text-xs sm:text-sm">
-                        Vous avez déjà un compte avec cet email.{' '}
-                        <a href={LOGIN_URL} className="font-semibold underline">Connectez-vous</a> pour finaliser ou reprendre
-                        votre abonnement : vous retrouverez votre espace tel que vous l'avez laissé.
+                        {t.existingBefore}
+                        <a href={LOGIN_URL} className="font-semibold underline">{t.existingLink}</a>{t.existingAfter}
                       </p>
                     </div>
                   )}
@@ -636,13 +653,13 @@ const SignupForm: React.FC = () => {
 
                 {/* 2. Mot de passe */}
                 <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                  <SectionHeader n={2} title="Votre mot de passe" subtitle="Pour vous connecter à votre espace dès le paiement validé." />
+                  <SectionHeader n={2} title={t.s2} subtitle={t.s2sub} />
                   <div className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 sm:p-5">
-                    <Field label="Mot de passe" icon={Lock} error={errors.password}>
-                      {(cls) => <input type="password" className={cls} value={form.password} onChange={set('password')} placeholder="8 caractères minimum" autoComplete="new-password" />}
+                    <Field label={t.password} icon={Lock} error={errors.password}>
+                      {(cls) => <input type="password" className={cls} value={form.password} onChange={set('password')} placeholder={t.passwordPh} autoComplete="new-password" />}
                     </Field>
-                    <Field label="Confirmation" icon={Lock} error={errors.password_confirm}>
-                      {(cls) => <input type="password" className={cls} value={form.password_confirm} onChange={set('password_confirm')} placeholder="Retapez le mot de passe" autoComplete="new-password" />}
+                    <Field label={t.confirm} icon={Lock} error={errors.password_confirm}>
+                      {(cls) => <input type="password" className={cls} value={form.password_confirm} onChange={set('password_confirm')} placeholder={t.confirmPh} autoComplete="new-password" />}
                     </Field>
                   </div>
                 </div>
@@ -651,27 +668,27 @@ const SignupForm: React.FC = () => {
                 <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                   <SectionHeader
                     n={3}
-                    title="Adresse de facturation"
-                    subtitle="L'adresse de livraison se choisit ensuite, à chaque demande d'expédition."
+                    title={t.s3}
+                    subtitle={t.s3sub}
                   />
                   <div className="space-y-4 p-4 sm:p-5">
-                    <Field label="Adresse" icon={MapPin} error={errors.billing_address}>
+                    <Field label={t.address} icon={MapPin} error={errors.billing_address}>
                       {(cls) => (
-                        <input ref={addressRef} className={cls} value={form.billing_address} onChange={set('billing_address')} placeholder="Commencez à taper votre adresse…" autoComplete="off" />
+                        <input ref={addressRef} className={cls} value={form.billing_address} onChange={set('billing_address')} placeholder={t.addressPh} autoComplete="off" />
                       )}
                     </Field>
                     <div className="grid grid-cols-2 gap-4">
-                      <Field label="Code postal" error={errors.billing_postal_code}>
+                      <Field label={t.postal} error={errors.billing_postal_code}>
                         {(cls) => <input className={cls} value={form.billing_postal_code} onChange={set('billing_postal_code')} placeholder="75001" autoComplete="postal-code" />}
                       </Field>
-                      <Field label="Ville" error={errors.billing_city}>
+                      <Field label={t.city} error={errors.billing_city}>
                         {(cls) => <input className={cls} value={form.billing_city} onChange={set('billing_city')} placeholder="Paris" autoComplete="address-level2" />}
                       </Field>
                     </div>
-                    <Field label="Pays">
+                    <Field label={t.country}>
                       {(cls) => (
                         <select className={cls} value={form.billing_country} onChange={set('billing_country')}>
-                          {COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                          {COUNTRIES.map((c) => <option key={c} value={c}>{lang === 'en' ? COUNTRY_EN[c] || c : c}</option>)}
                         </select>
                       )}
                     </Field>
@@ -685,7 +702,7 @@ const SignupForm: React.FC = () => {
             <div className="sticky top-20">
               <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                 <div className="border-b border-gray-100 p-4 sm:p-5">
-                  <h3 className="text-base font-semibold text-gray-900">Récapitulatif</h3>
+                  <h3 className="text-base font-semibold text-gray-900">{t.summary}</h3>
                 </div>
                 <div className="p-4 sm:p-5">
                   {(
@@ -731,24 +748,24 @@ const SignupForm: React.FC = () => {
                   </ul>
                   <div className="mt-5 space-y-1.5 border-t border-gray-100 pt-4">
                     <div className="flex justify-between text-xs text-gray-600 sm:text-sm">
-                      <span>Engagement</span>
-                      <span className="font-medium text-gray-900">Sans engagement</span>
+                      <span>{t.commitment}</span>
+                      <span className="font-medium text-gray-900">{t.noCommitment}</span>
                     </div>
                     {promo && (
                       <div className="flex items-center justify-between gap-2 text-xs text-green-700 sm:text-sm">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <Tag className="h-3.5 w-3.5 flex-shrink-0" />
                           <span className="truncate">
-                            Code <strong>{promo.code}</strong> : {promo.label}
+                            {t.code} <strong>{promo.code}</strong> : {promo.label}
                           </span>
                         </span>
-                        <button type="button" onClick={removePromo} className="flex-shrink-0 text-gray-400 hover:text-gray-700" title="Retirer le code">
+                        <button type="button" onClick={removePromo} className="flex-shrink-0 text-gray-400 hover:text-gray-700" title={t.removeCode}>
                           <X className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     )}
                     <div className="flex justify-between text-sm font-semibold text-gray-900 sm:text-base">
-                      <span>À régler aujourd'hui</span>
+                      <span>{t.dueToday}</span>
                       <span>
                         {promo && <span className="mr-1.5 text-xs font-normal text-gray-400 line-through sm:text-sm">{plan.price}</span>}
                         {dueToday}
@@ -756,10 +773,10 @@ const SignupForm: React.FC = () => {
                     </div>
                     <p className="text-xs text-gray-500">
                       {promo && promo.label.endsWith('chaque mois')
-                        ? `Puis ${dueToday} ${PERIOD}, résiliable à tout moment.`
+                        ? t.thenMonthly(dueToday, PERIOD)
                         : promo
-                        ? `Puis ${plan.price} ${PERIOD} une fois la remise terminée, résiliable à tout moment.`
-                        : `Puis ${plan.price} ${PERIOD}, résiliable à tout moment.`}
+                        ? t.thenAfterPromo(plan.price, PERIOD)
+                        : t.thenMonthly(plan.price, PERIOD)}
                     </p>
                   </div>
 
@@ -782,7 +799,7 @@ const SignupForm: React.FC = () => {
                                 applyPromo(promoInput);
                               }
                             }}
-                            placeholder="Code promo"
+                            placeholder={t.promoPh}
                             className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm uppercase placeholder:normal-case focus:border-gray-400 focus:outline-none"
                           />
                         </div>
@@ -792,7 +809,7 @@ const SignupForm: React.FC = () => {
                           disabled={checkingPromo || !promoInput.trim()}
                           className="rounded-lg border border-gray-900 px-4 py-2 text-sm font-medium text-gray-900 hover:bg-gray-900 hover:text-white disabled:opacity-40"
                         >
-                          {checkingPromo ? '…' : 'Appliquer'}
+                          {checkingPromo ? '…' : t.apply}
                         </button>
                       </div>
                       {promoError && <p className="mt-1.5 text-xs text-red-500">{promoError}</p>}
@@ -812,19 +829,17 @@ const SignupForm: React.FC = () => {
                         className="mt-0.5 h-4 w-4 flex-shrink-0 accent-black"
                       />
                       <span>
-                        J'accepte les{' '}
+                        {t.acceptBefore}
                         <a href="/cgv" target="_blank" rel="noopener noreferrer" className="font-medium underline hover:text-black">
-                          conditions générales de vente B2B
-                        </a>{' '}
-                        et l'abonnement mensuel sans engagement, résiliable à tout moment depuis mon profil. Je demande à
-                        accéder immédiatement au Club, avant la fin de mon délai de rétractation de 14 jours, et reconnais
-                        que si je me rétracte, je devrai payer la part du pass correspondant à la période déjà écoulée.
+                          {t.acceptLink}
+                        </a>
+                        {t.acceptAfter}
                       </span>
                     </label>
                     <p className="mt-2 pl-7 text-xs text-gray-500">
-                      Vos données sont traitées conformément à notre{' '}
+                      {t.dataBefore}
                       <a href="/confidentialite" target="_blank" rel="noopener noreferrer" className="underline hover:text-black">
-                        politique de confidentialité
+                        {t.dataLink}
                       </a>
                       .
                     </p>
@@ -844,16 +859,16 @@ const SignupForm: React.FC = () => {
                       {submitting ? (
                         <>
                           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                          Enregistrement…
+                          {t.saving}
                         </>
                       ) : (
                         <>
-                          <CreditCard className="h-4 w-4" /> S'abonner et payer — {promo ? dueToday : `${plan.price} ${PERIOD}`}
+                          <CreditCard className="h-4 w-4" /> {t.pay}{promo ? dueToday : `${plan.price} ${PERIOD}`}
                         </>
                       )}
                     </button>
                     <p className="mt-2.5 text-center text-xs text-gray-500">
-                      Vous allez être redirigé vers Stripe pour régler votre abonnement.
+                      {t.redirect}
                     </p>
                   </div>
                 </div>
@@ -863,15 +878,15 @@ const SignupForm: React.FC = () => {
               <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4">
                 <div className="flex items-center">
                   <Shield className="mr-2 h-4 w-4 flex-shrink-0 text-blue-600" />
-                  <span className="text-sm font-semibold text-blue-900">Paiement 100 % sécurisé</span>
+                  <span className="text-sm font-semibold text-blue-900">{t.secure}</span>
                 </div>
                 <p className="mt-1.5 text-xs text-blue-700">
-                  Vos données sont protégées et le paiement est opéré par notre partenaire de confiance Stripe.
+                  {t.secureText}
                 </p>
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-blue-600">
-                  {['SSL sécurisé', 'Données protégées', 'Stripe certifié'].map((t) => (
-                    <span key={t} className="flex items-center">
-                      <Check className="mr-1 h-3.5 w-3.5" /> {t}
+                  {t.badges.map((b) => (
+                    <span key={b} className="flex items-center">
+                      <Check className="mr-1 h-3.5 w-3.5" /> {b}
                     </span>
                   ))}
                 </div>
