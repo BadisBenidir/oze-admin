@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { MarketHighlights } from './MarketHighlights';
 import { Analytics } from '@vercel/analytics/react';
 import {
-  ArrowRight, ChevronDown, Gavel, LayoutGrid, Menu, PackageSearch, X, Check, ShieldCheck, Users, Euro, UserRound, Mail,
+  ArrowRight, ChevronDown, Gavel, LayoutGrid, Menu, PackageSearch, X, Check, ShieldCheck, Users, UserRound, Mail,
   Wallet, Percent, Clock,
 } from 'lucide-react';
 import {
@@ -36,8 +36,11 @@ const usePriceIncreaseCountdown = () => {
 };
 type Countdown = NonNullable<ReturnType<typeof usePriceIncreaseCountdown>>;
 const pad2 = (n: number) => String(n).padStart(2, '0');
-const countdownShort = (c: Countdown, u: LandingText['countdown']['units']) =>
-  c.days > 0 ? `${c.days} ${u.d} ${pad2(c.hours)} ${u.h} ${pad2(c.minutes)} ${u.m}` : `${pad2(c.hours)} ${u.h} ${pad2(c.minutes)} ${u.m} ${pad2(c.seconds)} ${u.s}`;
+// FR « 2 j 08 h 09 min », EN « 2d 08h 09m ».
+const countdownShort = (c: Countdown, u: LandingText['countdown']['units'], sp: string) =>
+  c.days > 0
+    ? `${c.days}${sp}${u.d} ${pad2(c.hours)}${sp}${u.h} ${pad2(c.minutes)}${sp}${u.m}`
+    : `${pad2(c.hours)}${sp}${u.h} ${pad2(c.minutes)}${sp}${u.m} ${pad2(c.seconds)}${sp}${u.s}`;
 
 /** Barre fixe en haut de page : hausse des prix + compte à rebours, renvoie vers les offres. */
 const PriceIncreaseBar: React.FC<{ countdown: Countdown; onClick: () => void; t: LandingText }> = ({ countdown, onClick, t }) => (
@@ -50,7 +53,7 @@ const PriceIncreaseBar: React.FC<{ countdown: Countdown; onClick: () => void; t:
     <span>
       <strong className="font-semibold">{t.countdown.barTitle}</strong>
       <span className="hidden sm:inline">{t.countdown.barSub}</span>
-      {' · '}{t.countdown.barLeft} <strong className="font-semibold tabular-nums">{countdownShort(countdown, t.countdown.units)}</strong>
+      {' · '}{t.countdown.barLeft} <strong className="font-semibold tabular-nums">{countdownShort(countdown, t.countdown.units, t.countdown.unitSpace)}</strong>{t.countdown.barLeftAfter}
     </span>
     <span className="hidden items-center gap-1 whitespace-nowrap underline underline-offset-2 sm:inline-flex">
       {t.countdown.barCta} <ArrowRight className="h-3.5 w-3.5" />
@@ -334,7 +337,10 @@ export const B2BLanding: React.FC = () => {
 
   useEffect(() => {
     document.title = t.meta.title;
-  }, [t]);
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t.meta.description);
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', t.meta.description);
+    document.documentElement.lang = lang;
+  }, [t, lang]);
 
   // Comme sur le site principal : header transparent sur la photo, blanc une fois le hero (plein écran) dépassé.
   useEffect(() => {
@@ -480,7 +486,7 @@ export const B2BLanding: React.FC = () => {
             {[
               { icon: ShieldCheck, value: lang === 'en' ? '100%' : '100 %', label: t.hero.stats[0] },
               { icon: Users, value: '+70', label: t.hero.stats[1] },
-              { icon: Euro, value: '0', label: t.hero.stats[2], iconAfter: true },
+              { icon: Check, value: t.hero.noMinimum, label: t.hero.stats[2], iconAfter: false },
             ].map(({ icon: Icon, value, label, iconAfter }) => (
               <div key={label} className="px-2">
                 <div className="flex items-center justify-center gap-1.5 text-2xl font-light leading-none text-white">

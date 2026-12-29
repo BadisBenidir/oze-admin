@@ -140,7 +140,7 @@ const EN: SignupText = {
     signingIn: 'Logging in…',
     access: 'Go to my account',
     login: 'Log in',
-    legal: 'Once logged in, fill in your legal status in « Mon profil » (My profile): it is required to buy. Note: the reseller area is in French.',
+    legal: 'Once logged in, fill in your legal status in « Mon profil » (My profile): it is required to buy. Note: the professional area is in French.',
     question: 'A question? ',
   },
   resume: {

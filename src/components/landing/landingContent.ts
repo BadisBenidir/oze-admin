@@ -6,18 +6,23 @@ import type { Lang } from './i18n';
  * B2BLanding n'affiche que ce qui est ici, plus les pass (plans.ts, plansFor).
  */
 const FR = {
-  meta: { title: 'Club B2B OZË PARIS — Sourcing luxe pour revendeurs et boutiques' },
+  meta: {
+    title: 'Club B2B OZË PARIS — Sourcing luxe pour revendeurs et boutiques',
+    description: 'La plateforme de sourcing luxe pour les revendeurs et boutiques : maroquinerie de seconde main authentifiée, drops en avant-première, enchères privées et sourcing sur mesure.',
+  },
   countdown: {
     units: { d: 'j', h: 'h', m: 'min', s: 's' },
+    unitSpace: ' ',
     bigUnits: ['jours', 'heures', 'min', 's'],
     barTitle: 'Hausse des prix le 1er janvier',
-    barSub: ' · garde ton tarif actuel en t\'abonnant avant',
+    barSub: ' · abonnez-vous avant pour bloquer le tarif actuel',
     barLeft: 'plus que',
+    barLeftAfter: '',
     barCta: 'J\'en profite',
     noticeEyebrow: 'Derniers jours au tarif actuel',
     noticeTitle: 'Les prix augmentent le 1er janvier 2027',
-    noticeTextBefore: 'Abonne-toi avant pour ',
-    noticeTextStrong: 'garder ton tarif actuel',
+    noticeTextBefore: 'Abonnez-vous avant pour ',
+    noticeTextStrong: 'bloquer le tarif actuel',
     noticeTextAfter: '.',
     today: ' aujourd\'hui',
     fromJan: ' dès le 1er janvier',
@@ -40,6 +45,7 @@ const FR = {
     offers: 'Découvrir les offres',
     discord: 'Rejoindre le Discord',
     stats: ['pièces authentifiées', 'revendeurs déjà fournis', 'minimum de commande'],
+    noMinimum: 'Aucun',
   },
   solutions: {
     eyebrow: 'Nos solutions',
@@ -55,18 +61,18 @@ const FR = {
         'Achat à l\'unité, sans minimum de commande',
         'Grade et état détaillés sur chaque pièce',
         'Pièces gardées sur votre compte, expédition groupée quand vous voulez',
-        'Paiement par carte ou portefeuille B2B',
+        'Paiement par carte ou via le portefeuille B2B',
       ],
     },
     {
-      tag: 'Dès 0€',
+      tag: 'Dès 0 €',
       title: 'Enchères B2B exclusives',
-      text: 'Sessions privées réservées aux membres, avec des pièces très demandées mises en vente à partir de 0€.',
+      text: 'Sessions privées réservées aux membres, avec des pièces très demandées mises en vente à partir de 0 €.',
       points: [
-        'Prix de départ à 0€ sur les lots',
+        'Prix de départ à 0 € sur les lots',
         'Sessions privées, entre professionnels uniquement',
         'Calendrier des prochaines sessions dans votre espace',
-        'Lots remportés à régler sous 24h',
+        'Lots remportés à régler sous 24 h',
       ],
     },
     {
@@ -100,8 +106,8 @@ const FR = {
     {
       eyebrow: 'Enchères',
       title: 'Des enchères privées,',
-      titleBold: 'dès 0€',
-      text: 'Des sessions réservées aux membres, entre professionnels uniquement. Les lots démarrent à 0€ : c\'est le marché qui fixe le prix. Le calendrier des prochaines sessions est visible dans votre espace, et les lots remportés se règlent sous 24h.',
+      titleBold: 'dès 0 €',
+      text: 'Des sessions réservées aux membres, entre professionnels uniquement. Les lots démarrent à 0 € : c\'est le marché qui fixe le prix. Le calendrier des prochaines sessions est visible dans votre espace, et les lots remportés se règlent sous 24 h.',
       cta: 'Participer aux enchères',
       steps: [] as { title: string; text: string }[],
     },
@@ -113,7 +119,7 @@ const FR = {
       cta: 'Lancer une mission',
       steps: [
         { title: 'Vous fixez le budget', text: 'Une enveloppe allouée, vos modèles cibles, vos critères de grade et d\'état.' },
-        { title: 'On sélectionne avec vous', text: 'Chaque pièce repérée vous est proposée et validée une par une, avant achat.' },
+        { title: 'Nous sélectionnons avec vous', text: 'Chaque pièce repérée vous est proposée et validée une par une, avant achat.' },
         { title: 'Un accompagnateur dédié', text: 'Un interlocuteur unique, joignable en direct, et un reporting complet du budget engagé.' },
       ],
     },
@@ -160,7 +166,7 @@ const FR = {
     notIncluded: 'Non inclus : ',
     contactAgent: 'Contacter un agent',
     choose: (name: string) => `Choisir le ${name}`,
-    replyWithin: 'Réponse sous 24h — ',
+    replyWithin: 'Réponse sous 24 h — ',
     securePayment: 'Paiement sécurisé par Stripe',
   },
   faq: {
@@ -181,7 +187,7 @@ const FR = {
       {
         q: 'Quels moyens de paiement sont acceptés ?',
         short: 'Quels moyens de paiement ?',
-        a: 'Carte bancaire (paiement sécurisé Stripe), solde de votre portefeuille B2B, ou une combinaison des deux. Le portefeuille se recharge par carte ou par virement : par virement, 5 € offerts pour chaque tranche de 100 € reçue (à partir de 100 €). Une commande n\'est confirmée qu\'après encaissement effectif. Les lots remportés aux enchères sont à régler sous 24h, sous peine d\'une pénalité de retard de 5 % du prix du lot par jour.',
+        a: 'Carte bancaire (paiement sécurisé Stripe), solde de votre portefeuille B2B, ou une combinaison des deux. Le portefeuille se recharge par carte ou par virement : par virement, 5 € offerts pour chaque tranche de 100 € reçue (à partir de 100 €). Une commande n\'est confirmée qu\'après encaissement effectif. Les lots remportés aux enchères sont à régler sous 24 h, sous peine d\'une pénalité de retard de 5 % du prix du lot par jour.',
       },
       {
         q: 'Y a-t-il des remises pour les commandes en volume ?',
@@ -191,12 +197,12 @@ const FR = {
       {
         q: 'Que se passe-t-il si une pièce présente un défaut ?',
         short: 'Et si une pièce a un défaut ?',
-        a: 'Si la pièce présente un défaut qui n\'était signalé ni sur les photos ni dans la description, le retour est entièrement à nos frais et le remboursement est immédiat, sur le solde de votre portefeuille. Un défaut visible sur les photos ou mentionné dans la description ne donne pas lieu à un retour.',
+        a: 'Si la pièce présente un défaut ni visible sur les photos ni mentionné dans la description, le retour est entièrement à nos frais et le remboursement est immédiat, sur le solde de votre portefeuille. Un défaut visible sur les photos ou mentionné dans la description ne donne pas lieu à un retour.',
       },
       {
         q: 'Comment fonctionnent les enchères ?',
         short: 'Comment marchent les enchères ?',
-        a: 'Des sessions privées, réservées aux membres du Pass Revendeur, avec des lots dès 0€. Vous pouvez enchérir au fil de l\'eau ou définir un montant maximum : nous surenchérissons alors automatiquement pour vous, du pas minimal, uniquement si nécessaire. Une enchère placée dans les dernières minutes prolonge le lot, pour que chacun puisse répondre. Un lot remporté est à régler sous 24h ; au-delà, une pénalité de 5 % du prix du lot s\'applique par jour de retard.',
+        a: 'Des sessions privées, réservées aux membres du Pass Revendeur, avec des lots dès 0 €. Vous pouvez enchérir au fil de l\'eau ou définir un montant maximum : nous surenchérissons alors automatiquement pour vous, du pas minimal, uniquement si nécessaire. Une enchère placée dans les dernières minutes prolonge le lot, pour que chacun puisse répondre. Un lot remporté est à régler sous 24 h ; au-delà, une pénalité de 5 % du prix du lot s\'applique par jour de retard.',
       },
       {
         q: 'Comment fonctionne le sourcing sur mesure ?',
@@ -225,7 +231,7 @@ const FR = {
     pricing: 'Tarifs',
     terms: 'CGV',
     privacy: 'Politique de confidentialité',
-    resellerArea: 'Espace revendeur',
+    resellerArea: 'Espace professionnel',
     vat: 'TVA',
   },
   market: {
@@ -248,18 +254,23 @@ const FR = {
 export type LandingText = typeof FR;
 
 const EN: LandingText = {
-  meta: { title: 'OZË PARIS B2B Club — Luxury sourcing for resellers and boutiques' },
+  meta: {
+    title: 'OZË PARIS B2B Club — Luxury sourcing for resellers and boutiques',
+    description: 'The luxury sourcing platform for resellers and boutiques: authenticated pre-owned leather goods, early-access drops, private auctions and bespoke sourcing.',
+  },
   countdown: {
-    units: { d: 'd', h: 'h', m: 'min', s: 's' },
+    units: { d: 'd', h: 'h', m: 'm', s: 's' },
+    unitSpace: '',
     bigUnits: ['days', 'hours', 'min', 's'],
     barTitle: 'Prices go up on January 1st',
-    barSub: ' · subscribe before then to keep the current rate',
+    barSub: ' · subscribe before then to lock in today\'s rate',
     barLeft: 'only',
+    barLeftAfter: ' left',
     barCta: 'Lock in my rate',
-    noticeEyebrow: 'Last days at the current rate',
+    noticeEyebrow: 'Last days at today\'s rate',
     noticeTitle: 'Prices go up on January 1st, 2027',
     noticeTextBefore: 'Subscribe before then to ',
-    noticeTextStrong: 'keep your current rate',
+    noticeTextStrong: 'lock in today\'s rate',
     noticeTextAfter: '.',
     today: ' today',
     fromJan: ' from January 1st',
@@ -275,13 +286,14 @@ const EN: LandingText = {
   ],
   header: { login: 'Log in', join: 'Join the Club', menu: 'Menu', top: 'Back to top' },
   hero: {
-    eyebrow: 'Professional area',
+    eyebrow: 'Trade only',
     titleBefore: 'The luxury sourcing platform for ',
     titleBold: 'resellers and boutiques',
     text: 'Access an exclusive inventory of pre-owned luxury leather goods straight from Japanese auction houses, join our private auction sessions and boost your margins.',
     offers: 'See the plans',
     discord: 'Join the Discord',
     stats: ['authenticated pieces', 'resellers already supplied', 'minimum order'],
+    noMinimum: 'No',
   },
   solutions: {
     eyebrow: 'Our solutions',
@@ -292,12 +304,12 @@ const EN: LandingText = {
     {
       tag: 'Catalogue',
       title: 'B2B Drops & Catalogue',
-      text: 'Regular new arrivals, a rigorous selection of grades and conditions, buy by the piece with no minimum quantity.',
+      text: 'Regular new arrivals, carefully selected and graded pieces, buy by the piece with no minimum quantity.',
       points: [
         'Buy by the piece, no minimum order',
         'Detailed grade and condition on every piece',
-        'Pieces kept on your account, combined shipping whenever you want',
-        'Pay by card or B2B wallet',
+        'Pieces held in your account, combined shipping whenever you want',
+        'Pay by card or with your B2B wallet',
       ],
     },
     {
@@ -306,9 +318,9 @@ const EN: LandingText = {
       text: 'Private sessions for members only, with highly sought-after pieces listed from €0.',
       points: [
         'Lots starting at €0',
-        'Private sessions, between professionals only',
+        'Trade-only private sessions',
         'Upcoming sessions calendar in your account',
-        'Won lots to be paid within 24h',
+        'Winning lots must be paid within 24 hours',
       ],
     },
     {
@@ -316,7 +328,7 @@ const EN: LandingText = {
       title: 'Bespoke sourcing',
       text: 'You set a budget, we select the pieces one by one with you, in direct contact with your dedicated account manager.',
       points: [
-        'Budget allocated to your goals',
+        'Budget aligned with your goals',
         'Every piece approved by you before purchase',
         'A dedicated account manager, reachable directly',
         'Full reporting on the budget spent',
@@ -335,7 +347,7 @@ const EN: LandingText = {
       eyebrow: 'Drops & Catalogue',
       title: 'Regular arrivals,',
       titleBold: 'by the piece',
-      text: 'Each drop brings new hand-picked pieces online, with detailed grade and condition. Buy by the piece, with no minimum: your pieces stay on your account and you request combined shipping whenever you like.',
+      text: 'Each drop releases new hand-picked pieces, with detailed grade and condition. Buy by the piece, with no minimum: your pieces are held in your account and you request combined shipping whenever you like.',
       cta: 'Access the catalogue',
       steps: [],
     },
@@ -343,7 +355,7 @@ const EN: LandingText = {
       eyebrow: 'Auctions',
       title: 'Private auctions,',
       titleBold: 'from €0',
-      text: 'Members-only sessions, between professionals only. Lots start at €0: the market sets the price. The calendar of upcoming sessions is shown in your account, and won lots are paid within 24h.',
+      text: 'Members-only, trade-only sessions. Lots start at €0: the market sets the price. The calendar of upcoming sessions is shown in your account, and winning lots must be paid within 24 hours.',
       cta: 'Join the auctions',
       steps: [],
     },
@@ -352,10 +364,10 @@ const EN: LandingText = {
       title: 'Your target pieces,',
       titleBold: 'sourced for you',
       text: 'For larger budgets, end-to-end support: you set the budget and the models you want, we hunt down the pieces and you approve them one by one before purchase.',
-      cta: 'Start a mission',
+      cta: 'Start a sourcing request',
       steps: [
         { title: 'You set the budget', text: 'An allocated budget, your target models, your grade and condition criteria.' },
-        { title: 'We select with you', text: 'Every piece we find is offered to you and approved one by one, before purchase.' },
+        { title: 'We select with you', text: 'Every piece we find is presented to you for approval, one by one, before purchase.' },
         { title: 'A dedicated account manager', text: 'A single point of contact, reachable directly, with full reporting on the budget spent.' },
       ],
     },
@@ -365,7 +377,7 @@ const EN: LandingText = {
     titleBefore: 'Three steps, ',
     titleBold: 'zero friction',
     steps: [
-      { title: 'Subscribe to your reseller pass', text: 'Sign up online in a few minutes.' },
+      { title: 'Choose your pass', text: 'Sign up online in a few minutes.' },
       { title: 'Access the private catalogue', text: 'Catalogue, drops and upcoming auctions calendar, instantly.' },
       { title: 'Order, ship whenever you want', text: 'Your pieces wait for you: request combined delivery whenever you like.' },
     ],
@@ -377,7 +389,7 @@ const EN: LandingText = {
     walletTitle: 'Top-up wallet',
     walletText: 'Top up your balance by card or bank transfer and pay for orders, auctions and shipping in one click.',
     walletBonus: '+€5',
-    walletBonusText: 'free for every €100 topped up by bank transfer',
+    walletBonusText: 'bonus for every €100 topped up by bank transfer',
     walletExample: 'E.g. a €300 transfer = €315 credited to your balance.',
     volumeTitle: 'Volume discounts',
     volumeText: 'Applied automatically to your order, based on the number of items.',
@@ -393,17 +405,17 @@ const EN: LandingText = {
     titleBefore: 'The OZË Paris ',
     titleBold: 'B2B Club',
     titleAfter: '',
-    text: 'Three plans depending on your business: drops, full access, or dedicated support for boutiques.',
+    text: 'Three plans to suit your business: drops, full access, or dedicated support for boutiques.',
   },
   plan: {
-    quote: 'On quote',
+    quote: 'Custom quote',
     onRequest: 'On request',
     noCommitment: 'No commitment',
     notIncluded: 'Not included: ',
     contactAgent: 'Contact an agent',
     choose: (name: string) => `Choose the ${name}`,
-    replyWithin: 'Reply within 24h — ',
-    securePayment: 'Secure payment by Stripe',
+    replyWithin: 'We reply within 24 hours — ',
+    securePayment: 'Secure payment via Stripe',
   },
   faq: {
     eyebrow: 'FAQ',
@@ -413,17 +425,17 @@ const EN: LandingText = {
       {
         q: 'How is the authenticity of the pieces guaranteed?',
         short: 'Is authenticity guaranteed?',
-        a: 'Every piece goes through a triple check: first directly at the Japanese auction houses, before the sale; then at our partners in Japan, who ship them to us; and finally at our premises, on arrival. You can also request an Entrupy certificate: a tamper-proof digital certificate of authenticity attached to the piece.',
+        a: 'Every piece goes through a triple check: first directly at the Japanese auction houses, before the sale; then by our partners in Japan, who ship them to us; and finally at our premises, on arrival. You can also request an Entrupy certificate: a tamper-proof digital certificate of authenticity attached to the piece.',
       },
       {
         q: 'How does delivery work?',
         short: 'How does delivery work?',
-        a: 'Your pieces travel directly from Japan to our premises, where we authenticate and inspect them. Once that check is done, they wait for you on your account: you request delivery whenever you want and pay for it at that point. You can also wait for other orders to arrive so they ship together, in a single parcel.',
+        a: 'Your pieces travel directly from Japan to our premises, where we authenticate and inspect them. Once that check is done, they are held in your account: you request delivery whenever you want and pay for it at that point. You can also wait for other orders to arrive so they ship together, in a single parcel.',
       },
       {
         q: 'Which payment methods are accepted?',
         short: 'Which payment methods?',
-        a: 'Bank card (secure Stripe payment), your B2B wallet balance, or a combination of both. The wallet can be topped up by card or bank transfer: by transfer, you get €5 free for every €100 received (from €100). An order is only confirmed once payment has actually been received. Lots won at auction must be paid within 24h, otherwise a late fee of 5% of the lot price applies per day.',
+        a: 'Credit or debit card (secure payment via Stripe), your B2B wallet balance, or a combination of both. The wallet can be topped up by card or bank transfer: by transfer, you get a €5 bonus for every €100 received (from €100). An order is only confirmed once payment has actually been received. Lots won at auction must be paid within 24 hours, otherwise a late fee of 5% of the lot price applies per day.',
       },
       {
         q: 'Are there discounts for volume orders?',
@@ -438,7 +450,7 @@ const EN: LandingText = {
       {
         q: 'How do the auctions work?',
         short: 'How do auctions work?',
-        a: 'Private sessions for Reseller Pass members, with lots from €0. You can bid as you go or set a maximum amount: we then automatically outbid for you, by the minimum increment, only when needed. A bid placed in the last minutes extends the lot so everyone can respond. A won lot must be paid within 24h; after that, a late fee of 5% of the lot price applies per day.',
+        a: 'Private sessions for Reseller Pass members, with lots from €0. You can bid as you go or set a maximum amount: we then bid automatically on your behalf, in minimum increments, only when needed. A bid in the final minutes extends the lot\'s closing time so everyone can respond. A winning lot must be paid within 24 hours; after that, a late fee of 5% of the lot price applies per day.',
       },
       {
         q: 'How does bespoke sourcing work?',
@@ -461,13 +473,13 @@ const EN: LandingText = {
     titleBefore: 'Ready to join the ',
     titleBold: 'B2B Club',
     titleAfter: '?',
-    sub: 'No commitment, access opens as soon as you pay.',
+    sub: 'No commitment — instant access once you\'ve paid.',
     offers: 'See the plans',
     agent: 'Talk to an agent',
     pricing: 'Pricing',
     terms: 'Terms of sale',
     privacy: 'Privacy policy',
-    resellerArea: 'Reseller area',
+    resellerArea: 'Professional area',
     vat: 'VAT',
   },
   market: {
@@ -475,7 +487,7 @@ const EN: LandingText = {
     titleBefore: 'The latest pieces sold ',
     titleBold: 'on the platform',
     intro: (count: number, total: number | null) =>
-      `The ${count} most recent sales, updated continuously. ${total ? `${total} pieces already sold` : 'Hundreds of pieces sold'} in drops and at auction: browse them all with starting price, final price, condition and photos.`,
+      `The ${count} most recent sales, updated in real time. ${total ? `${total} pieces already sold` : 'Hundreds of pieces sold'} in drops and at auction: browse them all with starting price, final price, condition and photos.`,
     auction: 'Auction',
     drop: 'Drop',
     soldOn: 'Sold on ',

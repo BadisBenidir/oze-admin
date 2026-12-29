@@ -31,7 +31,7 @@ export const MarketHighlights: React.FC<{ onJoin: () => void; t: LandingText['ma
   const fmtEur = (n: number) =>
     english ? `€${(Number(n) || 0).toLocaleString('en-GB', { maximumFractionDigits: 0 })}` : EUR(n);
   const fmtDay = (iso: string) =>
-    english ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }) : DAY(iso);
+    english ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : DAY(iso);
   const [sales, setSales] = useState<Sale[]>([]);
   const [total, setTotal] = useState<number | null>(null);
 
