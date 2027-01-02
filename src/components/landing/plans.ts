@@ -6,11 +6,12 @@
  * Stripe Checkout ouverte côté serveur (Edge Function b2b-signup, prix Stripe
  * STRIPE_PRICE_DROPS / STRIPE_PRICE_REVENDEUR côté Supabase) — voir 0167.
  * Les prix affichés ici doivent correspondre à ceux configurés dans Stripe.
- * Prix publics : PASS_PRICE_VALUES ci-dessous (Pass Drops 49,90 €, Pass
- * Revendeur 79,90 € depuis la hausse d'octobre 2026). Les abonnés inscrits
- * avant gardent l'ancien tarif (LEGACY_PASS_PRICE_VALUES, prix Stripe
- * STRIPE_PRICE_*_LEGACY) : leur espace affiche le prix de leur abonnement
- * (resellers.subscription_amount, 0219).
+ * Prix publics : PASS_PRICE_VALUES ci-dessous (Pass Drops 59,90 €, Pass
+ * Revendeur 89,90 € depuis le 1er janvier 2027 ; 49,90 € / 79,90 € depuis
+ * octobre 2026, 39,90 € / 69,90 € avant). Les abonnés inscrits avant une
+ * hausse gardent leur tarif, y compris en changeant de pass
+ * (LEGACY_PASS_PRICE_TIERS, prix Stripe STRIPE_PRICE_*_LEGACY) : leur espace
+ * affiche le prix de leur abonnement (resellers.subscription_amount, 0219).
  *   VITE_B2B_SUBSCRIPTION_PERIOD          remplace "/ mois" (commun aux deux pass)
  *   VITE_B2B_WHATSAPP_NUMBER              remplace le numéro WhatsApp par défaut (international, ex. 33612345678)
  *                                         (Pass Boutiques ; sinon repli sur l'email)
@@ -21,14 +22,20 @@ const env = (key: string) => ((import.meta.env[key] as string | undefined) ?? ''
 export const PERIOD = env('VITE_B2B_SUBSCRIPTION_PERIOD') || '/ mois';
 
 /** Prix publics actuels des pass (nouveaux abonnés). */
-export const PASS_PRICE_VALUES = { drops: 49.9, revendeur: 79.9 } as const;
-/** Anciens tarifs, conservés par les abonnés inscrits avant la hausse. */
-export const LEGACY_PASS_PRICE_VALUES = { drops: 39.9, revendeur: 69.9 } as const;
+export const PASS_PRICE_VALUES = { drops: 59.9, revendeur: 89.9 } as const;
+/**
+ * Anciens tarifs, conservés par les abonnés inscrits avant chaque hausse, du
+ * plus récent au plus ancien (même ordre que STRIPE_PRICE_*_LEGACY).
+ */
+export const LEGACY_PASS_PRICE_TIERS = [
+  { drops: 49.9, revendeur: 79.9 },
+  { drops: 39.9, revendeur: 69.9 },
+] as const;
 
 /**
- * Annonce de la hausse du 1er janvier 2027 sur la landing (affichage seul :
- * ne change ni PASS_PRICE_VALUES, ni Stripe, ni l'inscription). Visible
- * jusqu'au 31/12/2026 23:59:59 heure de Paris (UTC+1 en hiver), puis masquée.
+ * Annonce de la hausse du 1er janvier 2027 sur la landing (affichage seul),
+ * visible jusqu'au 31/12/2026 23:59:59 heure de Paris, puis masquée. La
+ * hausse elle-même est appliquée dans PASS_PRICE_VALUES et dans Stripe.
  */
 export const PRICE_INCREASE_DEADLINE = new Date('2026-12-31T23:59:59+01:00');
 export const NEXT_PASS_PRICE_VALUES = { drops: 59.9, revendeur: 89.9 } as const;
@@ -38,16 +45,23 @@ export const formatPassPrice = (n: number) =>
   `${n.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
 /**
- * Prix d'un pass pour un abonné : un abonné à l'ancien tarif (montant payé
- * inférieur au prix public de son pass) garde l'ancien tarif, y compris s'il
- * change de pass ; sinon, prix public.
+ * Prix d'un pass pour un abonné : un abonné à un ancien tarif (montant payé
+ * inférieur au prix public de son pass) garde ce même ancien tarif, y compris
+ * s'il change de pass ; sinon, prix public.
  */
 export const passPriceFor = (
   target: 'drops' | 'revendeur',
   current?: { plan: 'drops' | 'revendeur' | null; amount: number | null } | null
 ): string => {
-  const legacy = Boolean(current?.plan && current.amount && current.amount < PASS_PRICE_VALUES[current.plan]);
-  return formatPassPrice(legacy ? LEGACY_PASS_PRICE_VALUES[target] : PASS_PRICE_VALUES[target]);
+  const plan = current?.plan;
+  const amount = Number(current?.amount) || 0;
+  if (!plan || !amount || amount >= PASS_PRICE_VALUES[plan]) return formatPassPrice(PASS_PRICE_VALUES[target]);
+  // Tarif exact de l'abonné, sinon (remise) le plus récent des tarifs inférieurs ou égaux au prix public.
+  const tier =
+    LEGACY_PASS_PRICE_TIERS.find((t) => Math.abs(t[plan] - amount) < 0.01) ??
+    LEGACY_PASS_PRICE_TIERS.find((t) => amount >= t[plan]) ??
+    LEGACY_PASS_PRICE_TIERS[LEGACY_PASS_PRICE_TIERS.length - 1];
+  return formatPassPrice(tier[target]);
 };
 export const DISCORD_URL = env('VITE_B2B_DISCORD_URL') || 'https://discord.gg/qVX3ueywBu';
 // Numéro WhatsApp des agents (Pass Boutiques, « Parler à un agent ») : format wa.me et format affiché.

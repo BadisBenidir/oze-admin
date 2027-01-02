@@ -35,8 +35,19 @@ export const isLegacyPriceId = (priceId: string | undefined | null): boolean =>
   Boolean(priceId) && [...legacyPriceIds('drops'), ...legacyPriceIds('revendeur')].includes(priceId!);
 
 /**
- * Prix à appliquer lors d'un changement de pass : un abonné à l'ancien tarif
- * garde l'ancien tarif du pass visé ; sinon, prix actuel.
+ * Prix à appliquer lors d'un changement de pass : un abonné à un ancien tarif
+ * garde le même ancien tarif sur le pass visé (même rang dans les listes
+ * *_LEGACY, rangées du plus récent au plus ancien : ex. 49,90 € ↔ 79,90 €,
+ * 39,90 € ↔ 69,90 €) ; sinon, prix actuel.
  */
-export const targetPriceId = (plan: ClubPlan, fromPriceId: string | undefined | null): string | undefined =>
-  (isLegacyPriceId(fromPriceId) && legacyPriceIds(plan)[0]) || currentPriceId(plan);
+export const targetPriceId = (plan: ClubPlan, fromPriceId: string | undefined | null): string | undefined => {
+  if (!fromPriceId) return currentPriceId(plan);
+  for (const from of ['drops', 'revendeur'] as ClubPlan[]) {
+    const rank = legacyPriceIds(from).indexOf(fromPriceId);
+    if (rank >= 0) {
+      const target = legacyPriceIds(plan);
+      return target[rank] || target[target.length - 1] || currentPriceId(plan);
+    }
+  }
+  return currentPriceId(plan);
+};

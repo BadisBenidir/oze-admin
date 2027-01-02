@@ -8,13 +8,13 @@
 // en tête de STRIPE_PRICE_DROPS_LEGACY / STRIPE_PRICE_REVENDEUR_LEGACY
 // (voir _shared/clubPlans.ts) : les abonnements existants restent sur leur prix.
 //
-// Appel : POST { "prices": { "drops": 49.9, "revendeur": 79.9 } }
+// Appel : POST { "prices": { "drops": 59.9, "revendeur": 89.9 } }
 //         Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>
 // Déploiement : `supabase functions deploy club-pass-prices --no-verify-jwt`
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Stripe from 'https://esm.sh/stripe@17.7.0?target=deno';
-import { currentPriceId, type ClubPlan } from '../_shared/clubPlans.ts';
+import { currentPriceId, legacyPriceIds, type ClubPlan } from '../_shared/clubPlans.ts';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -58,7 +58,9 @@ Deno.serve(async (req: Request) => {
       metadata: { club_plan: plan },
     });
     await stripe.prices.update(oldId, { metadata: { ...old.metadata, club_plan: plan } });
-    results.push({ plan, old_price_id: oldId, old_amount: (old.unit_amount ?? 0) / 100, new_price_id: created.id, new_amount: cents / 100 });
+    // Valeur à donner à STRIPE_PRICE_*_LEGACY : ancien prix actuel en tête (ids de prix, pas des secrets).
+    const legacy = [oldId, ...legacyPriceIds(plan).filter((id) => id !== oldId)].join(',');
+    results.push({ plan, old_price_id: oldId, old_amount: (old.unit_amount ?? 0) / 100, new_price_id: created.id, new_amount: cents / 100, legacy });
   }
   return json({ results });
 });
